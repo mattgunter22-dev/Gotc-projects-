@@ -1,0 +1,6 @@
+{
+  "name": "WarLedger",
+  "description": "Alliance war-room stat tracker and screenshot scanner for Game of Thrones: Conquest teams and war leaders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

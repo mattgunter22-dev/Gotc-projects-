@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "AccessAccount": {
+      "title": "AccessAccount",
+      "description": "Admin-issued Main Account or Code-1 War Leader sub-account attached to a parentMainUsername. Suspending or revoking the Main Account cascades to all attached War Leaders and Submitters.",
+      "type": "object",
+      "properties": {
+        "username": { "type": "string" },
+        "parentMainUsername": { "type": "string" },
+        "displayLabel": { "type": "string" },
+        "role": { "type": "string", "enum": ["MAIN_LEADER", "WAR_LEADER"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "REVOKED"] },
+        "claimTokenId": { "type": "string" },
+        "boundUid": { "type": "string" },
+        "boundEmail": { "type": "string" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["username", "parentMainUsername", "displayLabel", "role", "status", "claimTokenId", "boundUid", "boundEmail", "note", "createdAt", "updatedAt"]
+    },
+    "AccessClaim": {
+      "title": "AccessClaim",
+      "description": "Unlistable PBKDF2-HMAC-SHA256 claim ticket used to verify username + password without storing plaintext passwords.",
+      "type": "object",
+      "properties": {
+        "username": { "type": "string" },
+        "parentMainUsername": { "type": "string" },
+        "role": { "type": "string", "enum": ["MAIN_LEADER", "WAR_LEADER"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["username", "parentMainUsername", "role", "active", "createdAt"]
+    },
+    "AccountStatus": {
+      "title": "AccountStatus",
+      "description": "Non-sensitive status mirror for a Main Account so attached users immediately see suspend/revoke lock screens.",
+      "type": "object",
+      "properties": {
+        "mainUsername": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "REVOKED"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mainUsername", "status", "updatedAt"]
+    },
+    "UserAccess": {
+      "title": "UserAccess",
+      "description": "Per-UID active access binding enforcing Admin suspend/revoke and cascading Main Account status across Firestore.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "username": { "type": "string" },
+        "parentMainUsername": { "type": "string" },
+        "displayLabel": { "type": "string" },
+        "role": { "type": "string", "enum": ["MAIN_LEADER", "WAR_LEADER", "SUBMITTER"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "REVOKED"] },
+        "claimTokenId": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "parentMainUsername", "displayLabel", "role", "status", "claimTokenId", "updatedAt"]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "War Room with 2 codes: leaderInviteCode (Code 1 for War Leaders) and submitInviteCode (Code 2 for private stat submitters), attached to parentMainUsername.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "allegianceTag": { "type": "string" },
+        "leaderInviteCode": { "type": "string" },
+        "submitInviteCode": { "type": "string" },
+        "parentMainUsername": { "type": "string" },
+        "leaderUid": { "type": "string" },
+        "leaderName": { "type": "string" },
+        "leaderUids": { "type": "array", "items": { "type": "string" } },
+        "memberUids": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "allegianceTag", "leaderInviteCode", "submitInviteCode", "parentMainUsername", "leaderUid", "leaderName", "leaderUids", "memberUids", "createdAt", "updatedAt"]
+    },
+    "TeamInvite": {
+      "title": "TeamInvite",
+      "description": "Code lookup for Code 1 (WAR_LEADER) and Code 2 (SUBMITTER) invites.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string" },
+        "teamName": { "type": "string" },
+        "allegianceTag": { "type": "string" },
+        "inviteType": { "type": "string", "enum": ["WAR_LEADER", "SUBMITTER"] },
+        "parentMainUsername": { "type": "string" },
+        "leaderUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teamId", "teamName", "allegianceTag", "inviteType", "parentMainUsername", "leaderUid", "createdAt"]
+    },
+    "ActivityCheck": {
+      "title": "ActivityCheck",
+      "description": "Discord reaction-based online availability roll call posted and synced by a team's War Leaders.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string" },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "channelId": { "type": "string" },
+        "messageId": { "type": "string" },
+        "slotEmojis": { "type": "array", "items": { "type": "string" } },
+        "slotLabels": { "type": "array", "items": { "type": "string" } },
+        "slotCheckIns": { "type": "object" },
+        "totalUniqueResponders": { "type": "integer" },
+        "status": { "type": "string", "enum": ["OPEN", "CLOSED"] },
+        "createdByUid": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastSyncedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teamId", "title", "notes", "channelId", "messageId", "slotEmojis", "slotLabels", "slotCheckIns", "totalUniqueResponders", "status", "createdByUid", "createdByName", "createdAt", "lastSyncedAt"]
+    }
+  },
+  "firestore": {
+    "/accessAccounts/{username}": { "schema": "AccessAccount", "description": "Admin-created Main Accounts and Code-1 War Leader sub-accounts." },
+    "/accessClaims/{claimTokenId}": { "schema": "AccessClaim", "description": "Unlistable PBKDF2-HMAC-SHA256 verification tickets." },
+    "/accountStatus/{mainUsername}": { "schema": "AccountStatus", "description": "Live status mirror for cascading suspend/revoke UX." },
+    "/userAccess/{uid}": { "schema": "UserAccess", "description": "Per-UID access grant attached to parentMainUsername." },
+    "/teams/{teamId}": { "schema": "Team", "description": "Isolated War Rooms with Code 1 (War Leaders) and Code 2 (Submitters)." },
+    "/teams/{teamId}/members/{memberId}": { "schema": "PlayerStatProfile", "description": "Private Leader Vault player combat stat profiles." },
+    "/teams/{teamId}/members/{memberId}/history/{snapshotId}": { "schema": "StatHistoryEntry", "description": "Immutable player stat growth snapshots." },
+    "/teams/{teamId}/activityChecks/{checkId}": { "schema": "ActivityCheck", "description": "Private War-Leader Discord activity check-ins and online roll-call schedules." },
+    "/teamInvites/{inviteCode}": { "schema": "TeamInvite", "description": "Direct-lookup Code 1 and Code 2 invite entries." }
+  }
+}

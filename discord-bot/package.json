@@ -1,0 +1,20 @@
+{
+  "name": "warledger-discord-bot",
+  "version": "1.0.0",
+  "description": "Standalone 24/7 Discord Activity Check & Online Roll-Call bot synced in real time with WarLedger.",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "register": "node src/register-commands.js",
+    "test": "node --test test/bot.test.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5",
+    "firebase-admin": "^13.0.1"
+  }
+}

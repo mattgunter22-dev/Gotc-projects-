@@ -1,0 +1,770 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Primary App Admin (verified Google identity of the creator)
+    function isAdmin() {
+      return isSignedIn() &&
+        'email' in request.auth.token &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email == 'mattgunter22@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isParentMainActive(parentMain) {
+      return parentMain == 'admin_root' || (
+        exists(/databases/$(database)/documents/accessAccounts/$(parentMain)) &&
+        get(/databases/$(database)/documents/accessAccounts/$(parentMain)).data.status == 'ACTIVE'
+      );
+    }
+
+    // Server-enforced active access + cascading Main Account suspend/revoke check!
+    // If Admin suspends or revokes a Main Account, ALL attached War Leaders (Code 1)
+    // and Submitters (Code 2) are immediately blocked across the entire database.
+    function hasActiveAccess() {
+      return isAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/userAccess/$(request.auth.uid)) &&
+        hasActiveUserRecord(get(/databases/$(database)/documents/userAccess/$(request.auth.uid)).data)
+      );
+    }
+
+    function hasActiveUserRecord(u) {
+      return u.status == 'ACTIVE' && isParentMainActive(u.parentMainUsername);
+    }
+
+    function canCreateWarRoom() {
+      return isAdmin() || (
+        hasActiveAccess() &&
+        get(/databases/$(database)/documents/userAccess/$(request.auth.uid)).data.role in ['MAIN_LEADER', 'WAR_LEADER']
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(u) {
+      return u is string && u.size() >= 3 && u.size() <= 32 && u.matches('^[a-z][a-z0-9_.\\-]+$');
+    }
+
+    function isValidClaimToken(token) {
+      return token is string && token.size() == 64 && token.matches('^[a-f0-9]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 12 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function isTeamMember(teamId) {
+      return hasActiveAccess() &&
+        exists(/databases/$(database)/documents/teams/$(teamId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/teams/$(teamId)).data.memberUids;
+    }
+
+    function isTeamLeader(teamId) {
+      return hasActiveAccess() &&
+        exists(/databases/$(database)/documents/teams/$(teamId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/teams/$(teamId)).data.leaderUids;
+    }
+
+    // --- ACCESS CONTROL VALIDATION ---
+    function isValidAccessAccount(d, username) {
+      return d.username == username &&
+        isValidUsername(d.username) &&
+        d.parentMainUsername is string &&
+        (d.parentMainUsername == 'admin_root' || isValidUsername(d.parentMainUsername)) &&
+        d.displayLabel is string && d.displayLabel.size() >= 1 && d.displayLabel.size() <= 60 &&
+        d.role in ['MAIN_LEADER', 'WAR_LEADER'] &&
+        d.status in ['ACTIVE', 'SUSPENDED', 'REVOKED'] &&
+        isValidClaimToken(d.claimTokenId) &&
+        d.boundUid is string && d.boundUid.size() <= 128 &&
+        d.boundEmail is string && d.boundEmail.size() <= 120 &&
+        d.note is string && d.note.size() <= 120 &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    function isValidAccessClaim(d) {
+      return isValidUsername(d.username) &&
+        (d.parentMainUsername == 'admin_root' || isValidUsername(d.parentMainUsername)) &&
+        d.role in ['MAIN_LEADER', 'WAR_LEADER'] &&
+        d.active is bool &&
+        d.createdAt is timestamp && d.createdAt <= request.time;
+    }
+
+    function isValidUserAccess(d, uid) {
+      return d.uid == uid &&
+        isValidId(d.uid) &&
+        d.username is string && d.username.size() >= 1 && d.username.size() <= 32 &&
+        (d.parentMainUsername == 'admin_root' || isValidUsername(d.parentMainUsername)) &&
+        d.displayLabel is string && d.displayLabel.size() >= 1 && d.displayLabel.size() <= 60 &&
+        d.role in ['MAIN_LEADER', 'WAR_LEADER', 'SUBMITTER'] &&
+        d.status in ['ACTIVE', 'SUSPENDED', 'REVOKED'] &&
+        d.claimTokenId is string && d.claimTokenId.size() <= 64 &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    // --- WAR ROOM VALIDATION BLUEPRINTS (CEL-optimized for <1000 expression limit) ---
+    function isValidTeam(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.allegianceTag is string && data.allegianceTag.size() <= 12 &&
+        isValidInviteCode(data.leaderInviteCode) &&
+        isValidInviteCode(data.submitInviteCode) &&
+        data.leaderInviteCode != data.submitInviteCode &&
+        (data.parentMainUsername == 'admin_root' || isValidUsername(data.parentMainUsername)) &&
+        isValidId(data.leaderUid) &&
+        data.leaderName is string && data.leaderName.size() >= 1 && data.leaderName.size() <= 60 &&
+        data.leaderUids is list && data.leaderUids.size() >= 1 && data.leaderUids.size() <= 50 &&
+        data.leaderUid in data.leaderUids &&
+        data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 200 &&
+        data.leaderUid in data.memberUids &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTeamInvite(data) {
+      return isValidId(data.teamId) &&
+        data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 60 &&
+        data.allegianceTag is string && data.allegianceTag.size() <= 12 &&
+        data.inviteType in ['WAR_LEADER', 'SUBMITTER'] &&
+        (data.parentMainUsername == 'admin_root' || isValidUsername(data.parentMainUsername)) &&
+        isValidId(data.leaderUid) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidExtendedCombat(m) {
+      return m is map &&
+        m.size() <= 20 &&
+        m.keys().hasOnly([
+          'attackVsPlayerAtSop',
+          'marchingAttackVsPlayerAtSop', 'marchingDefenseVsPlayerAtSop', 'marchingHealthVsPlayerAtSop',
+          'rallyAttack', 'rallyDefense', 'rallyHealth',
+          'attackVsStrategicTerrain', 'defenseVsStrategicTerrain', 'healthVsStrategicTerrain',
+          'healthVsInfantry', 'healthVsRanged', 'healthVsCavalry', 'healthVsSiege',
+          'sopDefenderAttack', 'sopDefenderDefense', 'sopDefenderHealth',
+          'enemyAttackReduction', 'enemyDefenseReduction', 'enemyHealthReduction'
+        ]) &&
+        m.get('attackVsPlayerAtSop', 0) >= 0 &&
+        m.get('marchingAttackVsPlayerAtSop', 0) >= 0 &&
+        m.get('marchingDefenseVsPlayerAtSop', 0) >= 0 &&
+        m.get('marchingHealthVsPlayerAtSop', 0) >= 0 &&
+        m.get('rallyAttack', 0) >= 0 &&
+        m.get('rallyDefense', 0) >= 0 &&
+        m.get('rallyHealth', 0) >= 0 &&
+        m.get('attackVsStrategicTerrain', 0) >= 0 &&
+        m.get('defenseVsStrategicTerrain', 0) >= 0 &&
+        m.get('healthVsStrategicTerrain', 0) >= 0 &&
+        m.get('healthVsInfantry', 0) >= 0 &&
+        m.get('healthVsRanged', 0) >= 0 &&
+        m.get('healthVsCavalry', 0) >= 0 &&
+        m.get('healthVsSiege', 0) >= 0 &&
+        m.get('sopDefenderAttack', 0) >= 0 &&
+        m.get('sopDefenderDefense', 0) >= 0 &&
+        m.get('sopDefenderHealth', 0) >= 0 &&
+        m.get('enemyAttackReduction', 0) >= 0 &&
+        m.get('enemyDefenseReduction', 0) >= 0 &&
+        m.get('enemyHealthReduction', 0) >= 0;
+    }
+
+    function isValidPlayerStatProfile(d, teamId) {
+      return d.teamId == teamId &&
+        isValidId(d.ownerUid) &&
+        d.playerName is string && d.playerName.size() >= 1 && d.playerName.size() <= 60 &&
+        d.allegianceTag is string && d.allegianceTag.size() <= 12 &&
+        d.keepLevel is int && d.keepLevel >= 1 && d.keepLevel <= 60 &&
+        d.accountPower >= 0 &&
+        d.mainTroop in ['INFANTRY', 'RANGED', 'CAVALRY'] &&
+        d.troopTier is int && d.troopTier >= 1 && d.troopTier <= 15 &&
+        d.loadoutNote is string && d.loadoutNote.size() <= 120 &&
+        d.marchSlots is int && d.marchSlots >= 0 && d.marchSlots <= 20 &&
+        d.marchSize >= 0 &&
+        d.singleMarchSizeVsPlayer >= 0 &&
+        d.marchSizeVsCreatures >= 0 &&
+        d.marchSizeVsSop >= 0 &&
+        d.marchSizeReinforcingSop >= 0 &&
+        d.marchSizeReinforcingOwnSop >= 0 &&
+        d.marchSizeVsPlayerOwnedSop >= 0 &&
+        d.marchSizeVsStrategicTerrain >= 0 &&
+        d.percentMaxMarchSize >= 0 &&
+        d.rallyCapacity >= 0 &&
+        d.reinforcementCapacity >= 0 &&
+        d.troopAttack >= 0 &&
+        d.troopDefense >= 0 &&
+        d.troopHealth >= 0 &&
+        d.troopAttackVsPlayer >= 0 &&
+        d.troopDefenseVsPlayer >= 0 &&
+        d.troopHealthVsPlayer >= 0 &&
+        d.attackVsInfantry >= 0 &&
+        d.attackVsRanged >= 0 &&
+        d.attackVsCavalry >= 0 &&
+        d.attackVsSiege >= 0 &&
+        d.defenseVsInfantry >= 0 &&
+        d.defenseVsRanged >= 0 &&
+        d.defenseVsCavalry >= 0 &&
+        d.defenseVsSiege >= 0 &&
+        d.marchingAttackVsPlayer >= 0 &&
+        d.marchingDefenseVsPlayer >= 0 &&
+        d.marchingHealthVsPlayer >= 0 &&
+        d.get('defenseVsPlayerAtSop', 0) >= 0 &&
+        d.get('healthVsPlayerAtSop', 0) >= 0 &&
+        d.get('defenderAttack', 0) >= 0 &&
+        d.get('defenderDefense', 0) >= 0 &&
+        d.get('defenderHealth', 0) >= 0 &&
+        isValidExtendedCombat(d.get('extendedCombat', {})) &&
+        d.effectivePvpMarchSize >= 0 &&
+        d.effectiveSopMarchSize >= 0 &&
+        d.effectiveMarchPower >= 0 &&
+        d.stackedMarchingAttack >= 0 &&
+        d.stackedMarchingDefense >= 0 &&
+        d.stackedMarchingHealth >= 0 &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    function memberAllowedKeys() {
+      return [
+        'teamId', 'ownerUid', 'playerName', 'allegianceTag', 'keepLevel', 'accountPower',
+        'mainTroop', 'troopTier', 'loadoutNote',
+        'marchSlots', 'marchSize', 'singleMarchSizeVsPlayer', 'marchSizeVsCreatures',
+        'marchSizeVsSop', 'marchSizeReinforcingSop', 'marchSizeReinforcingOwnSop',
+        'marchSizeVsPlayerOwnedSop', 'marchSizeVsStrategicTerrain', 'percentMaxMarchSize',
+        'rallyCapacity', 'reinforcementCapacity',
+        'troopAttack', 'troopDefense', 'troopHealth',
+        'troopAttackVsPlayer', 'troopDefenseVsPlayer', 'troopHealthVsPlayer',
+        'attackVsInfantry', 'attackVsRanged', 'attackVsCavalry', 'attackVsSiege',
+        'defenseVsInfantry', 'defenseVsRanged', 'defenseVsCavalry', 'defenseVsSiege',
+        'marchingAttackVsPlayer', 'marchingDefenseVsPlayer', 'marchingHealthVsPlayer',
+        'defenseVsPlayerAtSop', 'healthVsPlayerAtSop',
+        'defenderAttack', 'defenderDefense', 'defenderHealth',
+        'extendedCombat',
+        'effectivePvpMarchSize', 'effectiveSopMarchSize', 'effectiveMarchPower',
+        'stackedMarchingAttack', 'stackedMarchingDefense', 'stackedMarchingHealth',
+        'createdAt', 'updatedAt'
+      ];
+    }
+
+    function memberMutableKeys() {
+      return [
+        'playerName', 'allegianceTag', 'keepLevel', 'accountPower',
+        'mainTroop', 'troopTier', 'loadoutNote',
+        'marchSlots', 'marchSize', 'singleMarchSizeVsPlayer', 'marchSizeVsCreatures',
+        'marchSizeVsSop', 'marchSizeReinforcingSop', 'marchSizeReinforcingOwnSop',
+        'marchSizeVsPlayerOwnedSop', 'marchSizeVsStrategicTerrain', 'percentMaxMarchSize',
+        'rallyCapacity', 'reinforcementCapacity',
+        'troopAttack', 'troopDefense', 'troopHealth',
+        'troopAttackVsPlayer', 'troopDefenseVsPlayer', 'troopHealthVsPlayer',
+        'attackVsInfantry', 'attackVsRanged', 'attackVsCavalry', 'attackVsSiege',
+        'defenseVsInfantry', 'defenseVsRanged', 'defenseVsCavalry', 'defenseVsSiege',
+        'marchingAttackVsPlayer', 'marchingDefenseVsPlayer', 'marchingHealthVsPlayer',
+        'defenseVsPlayerAtSop', 'healthVsPlayerAtSop',
+        'defenderAttack', 'defenderDefense', 'defenderHealth',
+        'extendedCombat',
+        'effectivePvpMarchSize', 'effectiveSopMarchSize', 'effectiveMarchPower',
+        'stackedMarchingAttack', 'stackedMarchingDefense', 'stackedMarchingHealth',
+        'updatedAt'
+      ];
+    }
+
+    function isValidStatHistoryEntry(d, teamId, memberId) {
+      return d.teamId == teamId &&
+        d.memberId == memberId &&
+        isValidId(d.ownerUid) &&
+        d.playerName is string && d.playerName.size() >= 1 && d.playerName.size() <= 60 &&
+        d.keepLevel is int && d.keepLevel >= 1 && d.keepLevel <= 60 &&
+        d.accountPower is int && d.accountPower >= 0 &&
+        d.mainTroop in ['INFANTRY', 'RANGED', 'CAVALRY'] &&
+        d.troopTier is int && d.troopTier >= 1 && d.troopTier <= 15 &&
+        d.effectivePvpMarchSize is int && d.effectivePvpMarchSize >= 0 &&
+        d.rallyCapacity is int && d.rallyCapacity >= 0 &&
+        d.reinforcementCapacity is int && d.reinforcementCapacity >= 0 &&
+        d.effectiveMarchPower is int && d.effectiveMarchPower >= 0 &&
+        d.stackedMarchingAttack is number && d.stackedMarchingAttack >= 0 &&
+        d.stackedMarchingDefense is number && d.stackedMarchingDefense >= 0 &&
+        d.stackedMarchingHealth is number && d.stackedMarchingHealth >= 0 &&
+        d.recordedAt is timestamp && d.recordedAt <= request.time;
+    }
+
+    function isValidSnowflake(v) {
+      return v is string && v.matches('^[0-9]{17,20}$');
+    }
+
+    function isValidActivityCheck(d, teamId) {
+      return d.teamId == teamId &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 80 &&
+        d.notes is string && d.notes.size() <= 1500 &&
+        isValidSnowflake(d.channelId) &&
+        isValidSnowflake(d.messageId) &&
+        d.slotEmojis is list && d.slotEmojis.size() >= 1 && d.slotEmojis.size() <= 10 &&
+        d.slotLabels is list && d.slotLabels.size() == d.slotEmojis.size() &&
+        d.slotCheckIns is map && d.slotCheckIns.size() <= 10 &&
+        d.totalUniqueResponders is int && d.totalUniqueResponders >= 0 && d.totalUniqueResponders <= 500 &&
+        d.status in ['OPEN', 'CLOSED'] &&
+        isValidId(d.createdByUid) &&
+        d.createdByName is string && d.createdByName.size() <= 60 &&
+        d.createdAt is timestamp && d.createdAt <= request.time &&
+        d.lastSyncedAt is timestamp && d.lastSyncedAt <= request.time;
+    }
+
+    function isValidTeamBotConfig(d, teamId) {
+      return d.teamId == teamId &&
+        d.channelId is string && (d.channelId == '' || isValidSnowflake(d.channelId)) &&
+        d.defaultTitle is string && d.defaultTitle.size() <= 80 &&
+        d.postMessage is string && d.postMessage.size() <= 1500 &&
+        d.slotEmojis is list && d.slotEmojis.size() >= 1 && d.slotEmojis.size() <= 10 &&
+        d.slotLabels is list && d.slotLabels.size() == d.slotEmojis.size() &&
+        isValidId(d.updatedByUid) &&
+        d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    // --- NON-SENSITIVE MAIN ACCOUNT STATUS MIRROR (FOR LIVE CLIENT LOCK SCREEN) ---
+    match /accountStatus/{mainUsername} {
+      allow get: if isSignedIn() && (mainUsername == 'admin_root' || isValidUsername(mainUsername));
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+        isValidUsername(mainUsername) &&
+        incoming().keys().size() == 3 &&
+        incoming().keys().hasOnly(['mainUsername', 'status', 'updatedAt']) &&
+        incoming().mainUsername == mainUsername &&
+        incoming().status in ['ACTIVE', 'SUSPENDED', 'REVOKED'] &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if isAdmin();
+    }
+
+    // --- ACCESS ACCOUNTS (MAIN ACCOUNTS CREATED BY ADMIN + CODE-1 WAR LEADER SUB-ACCOUNTS) ---
+    match /accessAccounts/{username} {
+      allow get: if isAdmin() || (isSignedIn() && isValidUsername(username) && existing().boundUid == request.auth.uid);
+      allow list: if isAdmin();
+
+      // Admin creates MAIN_LEADER accounts; Code-1 War Leaders self-register attached to parentMainUsername
+      allow create: if (
+        isAdmin() &&
+        isValidUsername(username) &&
+        incoming().keys().size() == 11 &&
+        incoming().keys().hasOnly([
+          'username', 'parentMainUsername', 'displayLabel', 'role', 'status', 'claimTokenId',
+          'boundUid', 'boundEmail', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidAccessAccount(incoming(), username)
+      ) || (
+        // Code-1 War Leader self-registration attached to an active Main Account
+        isSignedIn() &&
+        isValidUsername(username) &&
+        incoming().keys().size() == 11 &&
+        incoming().keys().hasOnly([
+          'username', 'parentMainUsername', 'displayLabel', 'role', 'status', 'claimTokenId',
+          'boundUid', 'boundEmail', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidAccessAccount(incoming(), username) &&
+        incoming().role == 'WAR_LEADER' &&
+        incoming().status == 'ACTIVE' &&
+        incoming().boundUid == request.auth.uid &&
+        incoming().username != incoming().parentMainUsername &&
+        isParentMainActive(incoming().parentMainUsername) &&
+        isValidInviteCode(incoming().note) &&
+        exists(/databases/$(database)/documents/teamInvites/$(incoming().note)) &&
+        get(/databases/$(database)/documents/teamInvites/$(incoming().note)).data.inviteType == 'WAR_LEADER' &&
+        get(/databases/$(database)/documents/teamInvites/$(incoming().note)).data.parentMainUsername == incoming().parentMainUsername
+      );
+
+      allow update: if (
+        isAdmin() &&
+        isValidUsername(username) &&
+        isValidAccessAccount(incoming(), username) &&
+        incoming().username == existing().username &&
+        incoming().parentMainUsername == existing().parentMainUsername &&
+        incoming().createdAt == existing().createdAt
+      ) || (
+        // One-time Google UID binding when unlocking with an Admin-issued or own claim ticket
+        isSignedIn() &&
+        isValidUsername(username) &&
+        existing().status == 'ACTIVE' &&
+        isParentMainActive(existing().parentMainUsername) &&
+        (existing().boundUid == '' || existing().boundUid == request.auth.uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['boundUid', 'boundEmail', 'updatedAt']) &&
+        incoming().boundUid == request.auth.uid &&
+        incoming().boundEmail is string && incoming().boundEmail.size() <= 120 &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        existsAfter(/databases/$(database)/documents/userAccess/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/userAccess/$(request.auth.uid)).data.username == username &&
+        getAfter(/databases/$(database)/documents/userAccess/$(request.auth.uid)).data.claimTokenId == existing().claimTokenId
+      );
+
+      allow delete: if isAdmin() && isValidUsername(username);
+    }
+
+    // --- CRYPTOGRAPHIC PASS CLAIM TICKETS (PBKDF2-HMAC-SHA256 DIGEST ID, NEVER LISTABLE) ---
+    match /accessClaims/{claimTokenId} {
+      allow get: if isSignedIn() && isValidClaimToken(claimTokenId);
+      allow list: if false;
+
+      allow create: if (
+        isAdmin() &&
+        isValidClaimToken(claimTokenId) &&
+        incoming().keys().size() == 5 &&
+        incoming().keys().hasOnly(['username', 'parentMainUsername', 'role', 'active', 'createdAt']) &&
+        isValidAccessClaim(incoming())
+      ) || (
+        // Code-1 War Leader creates their own claim ticket atomically alongside their accessAccount
+        isSignedIn() &&
+        isValidClaimToken(claimTokenId) &&
+        incoming().keys().size() == 5 &&
+        incoming().keys().hasOnly(['username', 'parentMainUsername', 'role', 'active', 'createdAt']) &&
+        isValidAccessClaim(incoming()) &&
+        incoming().role == 'WAR_LEADER' &&
+        incoming().active == true &&
+        existsAfter(/databases/$(database)/documents/accessAccounts/$(incoming().username)) &&
+        getAfter(/databases/$(database)/documents/accessAccounts/$(incoming().username)).data.boundUid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/accessAccounts/$(incoming().username)).data.claimTokenId == claimTokenId &&
+        getAfter(/databases/$(database)/documents/accessAccounts/$(incoming().username)).data.parentMainUsername == incoming().parentMainUsername
+      );
+
+      allow update: if isAdmin() &&
+        isValidClaimToken(claimTokenId) &&
+        isValidAccessClaim(incoming()) &&
+        incoming().username == existing().username &&
+        incoming().createdAt == existing().createdAt;
+
+      allow delete: if isAdmin() && isValidClaimToken(claimTokenId);
+    }
+
+    // --- ACTIVE SESSION BINDING PER GOOGLE UID ---
+    match /userAccess/{uid} {
+      allow get: if isAdmin() || (isSignedIn() && isValidId(uid) && uid == request.auth.uid);
+      allow list: if isAdmin();
+
+      allow create, update: if (
+        isAdmin() &&
+        isValidId(uid) &&
+        incoming().keys().size() == 8 &&
+        incoming().keys().hasOnly(['uid', 'username', 'parentMainUsername', 'displayLabel', 'role', 'status', 'claimTokenId', 'updatedAt']) &&
+        isValidUserAccess(incoming(), uid)
+      ) || (
+        // Path A: Unlocking via valid Admin-issued or War-Leader username/password claim ticket
+        isSignedIn() &&
+        isValidId(uid) &&
+        uid == request.auth.uid &&
+        incoming().keys().size() == 8 &&
+        incoming().keys().hasOnly(['uid', 'username', 'parentMainUsername', 'displayLabel', 'role', 'status', 'claimTokenId', 'updatedAt']) &&
+        isValidUserAccess(incoming(), uid) &&
+        incoming().status == 'ACTIVE' &&
+        incoming().role in ['MAIN_LEADER', 'WAR_LEADER'] &&
+        isValidClaimToken(incoming().claimTokenId) &&
+        isParentMainActive(incoming().parentMainUsername) &&
+        existsAfter(/databases/$(database)/documents/accessClaims/$(incoming().claimTokenId)) &&
+        getAfter(/databases/$(database)/documents/accessClaims/$(incoming().claimTokenId)).data.active == true &&
+        getAfter(/databases/$(database)/documents/accessClaims/$(incoming().claimTokenId)).data.username == incoming().username &&
+        getAfter(/databases/$(database)/documents/accessClaims/$(incoming().claimTokenId)).data.parentMainUsername == incoming().parentMainUsername &&
+        getAfter(/databases/$(database)/documents/accessClaims/$(incoming().claimTokenId)).data.role == incoming().role &&
+        existsAfter(/databases/$(database)/documents/accessAccounts/$(incoming().username)) &&
+        getAfter(/databases/$(database)/documents/accessAccounts/$(incoming().username)).data.status == 'ACTIVE' &&
+        getAfter(/databases/$(database)/documents/accessAccounts/$(incoming().username)).data.claimTokenId == incoming().claimTokenId &&
+        (
+          getAfter(/databases/$(database)/documents/accessAccounts/$(incoming().username)).data.boundUid == '' ||
+          getAfter(/databases/$(database)/documents/accessAccounts/$(incoming().username)).data.boundUid == request.auth.uid
+        )
+      ) || (
+        // Path B: Code-2 Stat Submitter onboarding via valid SUBMITTER invite code (attached to active Main Account)
+        isSignedIn() &&
+        isValidId(uid) &&
+        uid == request.auth.uid &&
+        incoming().keys().size() == 8 &&
+        incoming().keys().hasOnly(['uid', 'username', 'parentMainUsername', 'displayLabel', 'role', 'status', 'claimTokenId', 'updatedAt']) &&
+        isValidUserAccess(incoming(), uid) &&
+        incoming().status == 'ACTIVE' &&
+        incoming().role == 'SUBMITTER' &&
+        isValidInviteCode(incoming().claimTokenId) &&
+        exists(/databases/$(database)/documents/teamInvites/$(incoming().claimTokenId)) &&
+        get(/databases/$(database)/documents/teamInvites/$(incoming().claimTokenId)).data.inviteType == 'SUBMITTER' &&
+        get(/databases/$(database)/documents/teamInvites/$(incoming().claimTokenId)).data.parentMainUsername == incoming().parentMainUsername &&
+        isParentMainActive(incoming().parentMainUsername)
+      );
+
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // --- TEAMS COLLECTION (2-CODE SYSTEM + CASCADING MAIN ACCOUNT GATING) ---
+    match /teams/{teamId} {
+      allow get: if hasActiveAccess() && isValidId(teamId) && request.auth.uid in existing().memberUids;
+      allow list: if hasActiveAccess() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if canCreateWarRoom() &&
+        isValidId(teamId) &&
+        incoming().keys().size() == 11 &&
+        incoming().keys().hasOnly([
+          'name', 'allegianceTag', 'leaderInviteCode', 'submitInviteCode',
+          'parentMainUsername', 'leaderUid', 'leaderName', 'leaderUids',
+          'memberUids', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().leaderUid == request.auth.uid &&
+        incoming().leaderUids.size() == 1 &&
+        request.auth.uid in incoming().leaderUids &&
+        incoming().memberUids.size() == 1 &&
+        request.auth.uid in incoming().memberUids &&
+        (
+          isAdmin() ||
+          incoming().parentMainUsername == get(/databases/$(database)/documents/userAccess/$(request.auth.uid)).data.parentMainUsername
+        ) &&
+        isValidTeam(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(teamId) &&
+        isValidTeam(incoming()) &&
+        incoming().leaderUid == existing().leaderUid &&
+        incoming().parentMainUsername == existing().parentMainUsername &&
+        incoming().createdAt == existing().createdAt &&
+        isParentMainActive(existing().parentMainUsername) &&
+        (
+          // Action 1: Primary Leader updates team display info
+          (
+            hasActiveAccess() &&
+            request.auth.uid in existing().leaderUids &&
+            incoming().leaderInviteCode == existing().leaderInviteCode &&
+            incoming().submitInviteCode == existing().submitInviteCode &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'allegianceTag', 'updatedAt'])
+          ) ||
+          // Action 2: Join as WAR LEADER via Code 1 (appends to both leaderUids & memberUids)
+          (
+            incoming().leaderInviteCode == existing().leaderInviteCode &&
+            incoming().submitInviteCode == existing().submitInviteCode &&
+            existsAfter(/databases/$(database)/documents/userAccess/$(request.auth.uid)) &&
+            getAfter(/databases/$(database)/documents/userAccess/$(request.auth.uid)).data.status == 'ACTIVE' &&
+            getAfter(/databases/$(database)/documents/userAccess/$(request.auth.uid)).data.role in ['MAIN_LEADER', 'WAR_LEADER'] &&
+            !(request.auth.uid in existing().leaderUids) &&
+            request.auth.uid in incoming().leaderUids &&
+            incoming().leaderUids.hasAll(existing().leaderUids) &&
+            incoming().leaderUids.size() == existing().leaderUids.size() + 1 &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            incoming().memberUids.size() <= existing().memberUids.size() + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['leaderUids', 'memberUids', 'updatedAt']) &&
+            exists(/databases/$(database)/documents/teamInvites/$(existing().leaderInviteCode)) &&
+            get(/databases/$(database)/documents/teamInvites/$(existing().leaderInviteCode)).data.teamId == teamId
+          ) ||
+          // Action 3: Join as STAT SUBMITTER via Code 2 (appends ONLY to memberUids, NEVER leaderUids)
+          (
+            incoming().leaderInviteCode == existing().leaderInviteCode &&
+            incoming().submitInviteCode == existing().submitInviteCode &&
+            existsAfter(/databases/$(database)/documents/userAccess/$(request.auth.uid)) &&
+            getAfter(/databases/$(database)/documents/userAccess/$(request.auth.uid)).data.status == 'ACTIVE' &&
+            !(request.auth.uid in existing().memberUids) &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            incoming().leaderUids == existing().leaderUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+            exists(/databases/$(database)/documents/teamInvites/$(existing().submitInviteCode)) &&
+            get(/databases/$(database)/documents/teamInvites/$(existing().submitInviteCode)).data.teamId == teamId
+          ) ||
+          // Action 4: Non-creator member leaves team voluntarily
+          (
+            hasActiveAccess() &&
+            incoming().leaderInviteCode == existing().leaderInviteCode &&
+            incoming().submitInviteCode == existing().submitInviteCode &&
+            request.auth.uid in existing().memberUids &&
+            request.auth.uid != existing().leaderUid &&
+            !(request.auth.uid in incoming().memberUids) &&
+            !(request.auth.uid in incoming().leaderUids) &&
+            existing().memberUids.hasAll(incoming().memberUids) &&
+            existing().leaderUids.hasAll(incoming().leaderUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'leaderUids', 'updatedAt'])
+          ) ||
+          // Action 5: Team Creator (T1 / Main Lead) rotates Code 1 or Code 2 atomically
+          (
+            hasActiveAccess() &&
+            request.auth.uid == existing().leaderUid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['leaderInviteCode', 'submitInviteCode', 'updatedAt'])
+          ) ||
+          // Action 6: Team Creator removes a non-creator member or co-leader from their private team
+          (
+            hasActiveAccess() &&
+            request.auth.uid == existing().leaderUid &&
+            incoming().leaderInviteCode == existing().leaderInviteCode &&
+            incoming().submitInviteCode == existing().submitInviteCode &&
+            existing().leaderUid in incoming().memberUids &&
+            existing().leaderUid in incoming().leaderUids &&
+            existing().memberUids.hasAll(incoming().memberUids) &&
+            existing().leaderUids.hasAll(incoming().leaderUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'leaderUids', 'updatedAt'])
+          )
+        );
+
+      allow delete: if hasActiveAccess() && isValidId(teamId) && (request.auth.uid == existing().leaderUid || isAdmin());
+
+      // --- MEMBERS SUBCOLLECTION (PRIVATE LEADER VAULT) ---
+      // Code 2 Submitters' stats go STRICTLY to Code 1 War Leaders (leaderUids).
+      // Submitters can submit/update & read ONLY their own stats — never teammates' stats.
+      match /members/{memberId} {
+        allow get: if isValidId(teamId) && isValidId(memberId) && (
+          isTeamLeader(teamId) ||
+          (isTeamMember(teamId) && existing().ownerUid == request.auth.uid)
+        );
+        allow list: if (
+          (isTeamLeader(teamId) && resource.data.teamId == teamId) ||
+          (isTeamMember(teamId) && resource.data.ownerUid == request.auth.uid)
+        );
+
+        allow create: if isValidId(teamId) &&
+          isValidId(memberId) &&
+          incoming().keys().size() >= 46 &&
+          incoming().keys().size() <= 52 &&
+          incoming().keys().hasOnly(memberAllowedKeys()) &&
+          incoming().ownerUid == request.auth.uid &&
+          isValidPlayerStatProfile(incoming(), teamId) &&
+          isTeamMember(teamId);
+
+        allow update: if isValidId(teamId) &&
+          isValidId(memberId) &&
+          isValidPlayerStatProfile(incoming(), teamId) &&
+          incoming().teamId == existing().teamId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          isTeamMember(teamId) &&
+          (
+            (existing().ownerUid == request.auth.uid || isTeamLeader(teamId)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(memberMutableKeys())
+          );
+
+        allow delete: if isValidId(teamId) &&
+          isValidId(memberId) &&
+          isTeamMember(teamId) &&
+          (existing().ownerUid == request.auth.uid || isTeamLeader(teamId));
+
+        // --- STAT HISTORY SUBCOLLECTION (IMMUTABLE SNAPSHOTS, PRIVATE LEADER VAULT) ---
+        match /history/{snapshotId} {
+          allow get: if isValidId(teamId) && isValidId(memberId) && isValidId(snapshotId) && (
+            isTeamLeader(teamId) ||
+            (isTeamMember(teamId) && existing().ownerUid == request.auth.uid)
+          );
+          allow list: if (
+            (isTeamLeader(teamId) && resource.data.memberId == memberId) ||
+            (isTeamMember(teamId) && resource.data.ownerUid == request.auth.uid)
+          );
+
+          allow create: if isValidId(teamId) &&
+            isValidId(memberId) &&
+            isValidId(snapshotId) &&
+            incoming().keys().size() == 16 &&
+            incoming().keys().hasOnly([
+              'teamId', 'memberId', 'ownerUid', 'playerName', 'keepLevel', 'accountPower',
+              'mainTroop', 'troopTier', 'effectivePvpMarchSize', 'rallyCapacity',
+              'reinforcementCapacity', 'effectiveMarchPower', 'stackedMarchingAttack',
+              'stackedMarchingDefense', 'stackedMarchingHealth', 'recordedAt'
+            ]) &&
+            isValidStatHistoryEntry(incoming(), teamId, memberId) &&
+            isTeamMember(teamId) &&
+            existsAfter(/databases/$(database)/documents/teams/$(teamId)/members/$(memberId)) &&
+            (incoming().ownerUid == request.auth.uid || isTeamLeader(teamId));
+
+          allow update: if false;
+
+          allow delete: if isValidId(teamId) &&
+            isValidId(memberId) &&
+            isValidId(snapshotId) &&
+            isTeamMember(teamId) &&
+            (existing().ownerUid == request.auth.uid || isTeamLeader(teamId));
+        }
+      }
+
+      // --- DISCORD ACTIVITY CHECKS SUBCOLLECTION (PRIVATE TO TEAM WAR LEADERS) ---
+      match /activityChecks/{checkId} {
+        allow get: if hasActiveAccess() && isValidId(teamId) && isValidId(checkId) && isTeamLeader(teamId);
+        allow list: if hasActiveAccess() && isTeamLeader(teamId) && resource.data.teamId == teamId;
+
+        allow create: if hasActiveAccess() &&
+          isValidId(teamId) &&
+          isValidId(checkId) &&
+          isTeamLeader(teamId) &&
+          incoming().keys().size() == 14 &&
+          incoming().keys().hasOnly([
+            'teamId', 'title', 'notes', 'channelId', 'messageId',
+            'slotEmojis', 'slotLabels', 'slotCheckIns', 'totalUniqueResponders',
+            'status', 'createdByUid', 'createdByName', 'createdAt', 'lastSyncedAt'
+          ]) &&
+          incoming().createdByUid == request.auth.uid &&
+          isValidActivityCheck(incoming(), teamId);
+
+        allow update: if hasActiveAccess() &&
+          isValidId(teamId) &&
+          isValidId(checkId) &&
+          isTeamLeader(teamId) &&
+          isValidActivityCheck(incoming(), teamId) &&
+          incoming().teamId == existing().teamId &&
+          incoming().channelId == existing().channelId &&
+          incoming().messageId == existing().messageId &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'notes', 'slotEmojis', 'slotLabels',
+            'slotCheckIns', 'totalUniqueResponders', 'status', 'lastSyncedAt'
+          ]);
+
+        allow delete: if hasActiveAccess() && isValidId(teamId) && isValidId(checkId) && isTeamLeader(teamId);
+      }
+
+      // --- PER-TEAM DISCORD BOT SPECS (CUSTOM POST & REACTION SLOTS, PRIVATE TO WAR LEADERS) ---
+      match /botConfig/{configId} {
+        allow get: if hasActiveAccess() && isValidId(teamId) && configId == 'default' && isTeamLeader(teamId);
+        allow list: if false;
+
+        allow create, update: if hasActiveAccess() &&
+          isValidId(teamId) &&
+          configId == 'default' &&
+          isTeamLeader(teamId) &&
+          incoming().keys().size() == 8 &&
+          incoming().keys().hasOnly([
+            'teamId', 'channelId', 'defaultTitle', 'postMessage',
+            'slotEmojis', 'slotLabels', 'updatedByUid', 'updatedAt'
+          ]) &&
+          incoming().updatedByUid == request.auth.uid &&
+          isValidTeamBotConfig(incoming(), teamId);
+
+        allow delete: if hasActiveAccess() && isValidId(teamId) && configId == 'default' && isTeamLeader(teamId);
+      }
+    }
+
+    // --- TEAM INVITES LOOKUP COLLECTION (BOTH CODE 1 WAR LEADER & CODE 2 SUBMITTER) ---
+    match /teamInvites/{inviteCode} {
+      // Any Google-signed-in user can look up a specific code they were given (listing is strictly blocked)
+      allow get: if isSignedIn() && isValidInviteCode(inviteCode);
+      allow list: if false;
+
+      allow create: if canCreateWarRoom() &&
+        isValidInviteCode(inviteCode) &&
+        incoming().keys().size() == 7 &&
+        incoming().keys().hasOnly([
+          'teamId', 'teamName', 'allegianceTag', 'inviteType',
+          'parentMainUsername', 'leaderUid', 'createdAt'
+        ]) &&
+        incoming().leaderUid == request.auth.uid &&
+        isValidTeamInvite(incoming()) &&
+        existsAfter(/databases/$(database)/documents/teams/$(incoming().teamId)) &&
+        getAfter(/databases/$(database)/documents/teams/$(incoming().teamId)).data.leaderUid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/teams/$(incoming().teamId)).data.parentMainUsername == incoming().parentMainUsername &&
+        (
+          (incoming().inviteType == 'WAR_LEADER' && getAfter(/databases/$(database)/documents/teams/$(incoming().teamId)).data.leaderInviteCode == inviteCode) ||
+          (incoming().inviteType == 'SUBMITTER' && getAfter(/databases/$(database)/documents/teams/$(incoming().teamId)).data.submitInviteCode == inviteCode)
+        );
+
+      allow update: if false;
+      allow delete: if hasActiveAccess() && isValidInviteCode(inviteCode) && (existing().leaderUid == request.auth.uid || isAdmin());
+    }
+  }
+}
