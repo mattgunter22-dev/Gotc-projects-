@@ -42,7 +42,8 @@ object TextStatParser {
         var marchSizeVsPlayerOwnedSop: Long? = null
         var marchSizeVsStrategicTerrain: Long? = null
         var percentMaxMarchSize: Double? = null
-        var rallyCapacity: Long? = null
+        var rallyCapacityBase: Long? = null
+        var rallyCapacityVsSop: Long? = null
         var reinforcementCapacity: Long? = null
 
         // Area 2 Attack fields (track troop-specific vs generic so preferredTroop always wins)
@@ -199,8 +200,15 @@ object TextStatParser {
                 // =============================================================
                 // AREA 1: CAPACITIES & MARCH SIZES
                 // =============================================================
-                lower.contains("rally capacity") || lower.contains("rally cap") || lower.contains("march size of rally") -> {
-                    rallyCapacity = numVal.toLong().coerceAtLeast(0L)
+                lower.contains("rallied troop capacity") ||
+                    lower.contains("rallied troops capacity") ||
+                    lower.contains("rally capacity") ||
+                    lower.contains("rally cap") ||
+                    lower.contains("march size of rally") -> {
+                    rallyCapacityBase = numVal.toLong().coerceAtLeast(0L)
+                }
+                lower.contains("rallied troops") && hasSop -> {
+                    rallyCapacityVsSop = numVal.toLong().coerceAtLeast(0L)
                 }
                 lower.contains("reinforcement capacity") || lower.contains("reinforce cap") || lower.contains("rookery cap") -> {
                     reinforcementCapacity = numVal.toLong().coerceAtLeast(0L)
@@ -489,7 +497,8 @@ object TextStatParser {
             marchSizeVsPlayerOwnedSop = marchSizeVsPlayerOwnedSop,
             marchSizeVsStrategicTerrain = marchSizeVsStrategicTerrain,
             percentMaxMarchSize = percentMaxMarchSize,
-            rallyCapacity = rallyCapacity,
+            rallyCapacityBase = rallyCapacityBase,
+            rallyCapacityVsSop = rallyCapacityVsSop,
             reinforcementCapacity = reinforcementCapacity,
             troopAttack = troopAttack,
             troopDefense = troopDefense,
@@ -566,7 +575,8 @@ object TextStatParser {
                 marchSizeVsPlayerOwnedSop = raw.marchSizeVsPlayerOwnedSop,
                 marchSizeVsStrategicTerrain = raw.marchSizeVsStrategicTerrain,
                 percentMaxMarchSize = raw.percentMaxMarchSize,
-                rallyCapacity = raw.rallyCapacity,
+                rallyCapacityBase = raw.rallyCapacityBase,
+                rallyCapacityVsSop = raw.rallyCapacityVsSop,
                 reinforcementCapacity = raw.reinforcementCapacity
             )
 
@@ -653,7 +663,8 @@ object TextStatParser {
             marchSizeVsPlayerOwnedSop = incoming.marchSizeVsPlayerOwnedSop ?: base.marchSizeVsPlayerOwnedSop,
             marchSizeVsStrategicTerrain = incoming.marchSizeVsStrategicTerrain ?: base.marchSizeVsStrategicTerrain,
             percentMaxMarchSize = incoming.percentMaxMarchSize ?: base.percentMaxMarchSize,
-            rallyCapacity = incoming.rallyCapacity ?: base.rallyCapacity,
+            rallyCapacityBase = incoming.rallyCapacityBase ?: base.rallyCapacityBase,
+            rallyCapacityVsSop = incoming.rallyCapacityVsSop ?: base.rallyCapacityVsSop,
             reinforcementCapacity = incoming.reinforcementCapacity ?: base.reinforcementCapacity,
             troopAttack = incoming.troopAttack ?: base.troopAttack,
             troopDefense = incoming.troopDefense ?: base.troopDefense,

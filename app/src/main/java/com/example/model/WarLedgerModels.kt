@@ -474,7 +474,8 @@ data class ParsedStatDraft(
     val marchSizeVsPlayerOwnedSop: Long? = null,
     val marchSizeVsStrategicTerrain: Long? = null,
     val percentMaxMarchSize: Double? = null,
-    val rallyCapacity: Long? = null,
+    val rallyCapacityBase: Long? = null,
+    val rallyCapacityVsSop: Long? = null,
     val reinforcementCapacity: Long? = null,
     val troopAttack: Double? = null,
     val troopDefense: Double? = null,
@@ -525,7 +526,13 @@ data class ParsedStatDraft(
     val enemyDefenseReduction: Double? = null,
     val enemyHealthReduction: Double? = null,
     val fieldsExtractedCount: Int = 0
-)
+) {
+    val rallyCapacity: Long?
+        get() {
+            if (rallyCapacityBase == null && rallyCapacityVsSop == null) return null
+            return (rallyCapacityBase ?: 0L) + (rallyCapacityVsSop ?: 0L)
+        }
+}
 
 enum class ActivityCheckStatus(val displayName: String) {
     OPEN("Open"),

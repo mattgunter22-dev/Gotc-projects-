@@ -1,5 +1,6 @@
 package com.example.domain
 
+import com.example.data.ScreenshotScannerService
 import com.example.model.EnemyTroopTarget
 import com.example.model.ExtendedCombatKeys
 import com.example.model.MainTroop
@@ -33,6 +34,61 @@ class TextStatParserAndBattleEngineTest {
         assertNull(draft.troopDefense)
         assertNull(draft.troopHealth)
         assertEquals(3, draft.fieldsExtractedCount)
+    }
+
+    @Test
+    fun combinesRalliedTroopCapacityWithRalliedTroopsVsSeatsOfPower() {
+        val base = TextStatParser.parse(
+            "Rallied Troop Capacity +1,181,466",
+            MainTroop.RANGED,
+            StatScreenshotArea.CAPACITIES
+        )
+        val sopBonus = TextStatParser.parse(
+            "Rallied Troops vs. Seats of Power +198,009",
+            MainTroop.RANGED,
+            StatScreenshotArea.CAPACITIES
+        )
+
+        assertEquals(1_181_466L, base.rallyCapacity)
+        assertEquals(198_009L, sopBonus.rallyCapacity)
+        assertEquals(
+            1_379_475L,
+            TextStatParser.mergeDrafts(base, sopBonus).rallyCapacity
+        )
+    }
+
+    @Test
+    fun parsesMarcherStatsWhenSeatOfPowerWrapsAfterTheValue() {
+        fun row(text: String, top: Int) = ScreenshotScannerService.ReconstructedRow(
+            text = text,
+            top = top,
+            bottom = top + 24,
+            centerY = top + 12f,
+            avgHeight = 24f
+        )
+
+        val reconstructed = ScreenshotScannerService().mergeWrappedStatRows(
+            listOf(
+                row("Marcher Ranged Attack vs. Player at a +6069.733%", 0),
+                row("Seat Of Power", 26),
+                row("Marcher Ranged Defense vs. Player at a +1874.774%", 54),
+                row("Seat Of Power", 80),
+                row("Marcher Ranged Health vs. Player at a +1752.742%", 108),
+                row("Seat Of Power", 134)
+            )
+        )
+        val draft = TextStatParser.parse(
+            reconstructed.joinToString("\n"),
+            MainTroop.RANGED,
+            StatScreenshotArea.ATTACK
+        )
+
+        assertEquals(6069.733, draft.marchingAttackVsPlayerAtSop ?: -1.0, 0.001)
+        assertEquals(1874.774, draft.marchingDefenseVsPlayerAtSop ?: -1.0, 0.001)
+        assertEquals(1752.742, draft.marchingHealthVsPlayerAtSop ?: -1.0, 0.001)
+        assertNull(draft.marchingAttackVsPlayer)
+        assertNull(draft.marchingDefenseVsPlayer)
+        assertNull(draft.marchingHealthVsPlayer)
     }
 
     @Test

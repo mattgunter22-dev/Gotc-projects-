@@ -47,7 +47,7 @@ class ScreenshotScannerService {
         val height: Float get() = (bottom - top).coerceAtLeast(1).toFloat()
     }
 
-    private data class ReconstructedRow(
+    internal data class ReconstructedRow(
         val text: String,
         val top: Int,
         val bottom: Int,
@@ -202,10 +202,10 @@ class ScreenshotScannerService {
     }
 
     /**
-     * Merges wrapped 2-line GoT:C stat labels (e.g., "Ranged Attack While Marching vs." on line 1
-     * followed immediately by "Player at Seat of Power +510.25%" on line 2) into a single row.
+     * Merges wrapped GoT:C stat labels, including cases where the numeric value appears before a
+     * final "Seat of Power" continuation line.
      */
-    private fun mergeWrappedStatRows(rows: List<ReconstructedRow>): List<String> {
+    internal fun mergeWrappedStatRows(rows: List<ReconstructedRow>): List<String> {
         if (rows.isEmpty()) return emptyList()
         val result = mutableListOf<String>()
         var i = 0
@@ -213,6 +213,17 @@ class ScreenshotScannerService {
             val current = rows[i]
             val currentHasNum = TextStatParser.extractLastNumber(current.text) != null
             val next = rows.getOrNull(i + 1)
+            if (currentHasNum && next != null && TextStatParser.extractLastNumber(next.text) == null) {
+                val gap = next.top - current.bottom
+                val maxWrapGap = max(current.avgHeight, next.avgHeight) * 1.6f
+                if (gap.toFloat() in -12f..maxWrapGap &&
+                    isMarchingPlayerRowWithWrappedSop(current.text, next.text)
+                ) {
+                    result += "${current.text} ${next.text}"
+                    i += 2
+                    continue
+                }
+            }
             if (!currentHasNum && next != null) {
                 val gap = next.top - current.bottom
                 val maxWrapGap = max(current.avgHeight, next.avgHeight) * 1.6f
@@ -230,6 +241,26 @@ class ScreenshotScannerService {
             i++
         }
         return result
+    }
+
+    private fun isMarchingPlayerRowWithWrappedSop(currentText: String, nextText: String): Boolean {
+        val current = currentText.lowercase()
+        val continuation = nextText.lowercase()
+            .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+            .trim()
+        val continuesAtSop = continuation in setOf(
+            "seat of power",
+            "seats of power",
+            "a seat of power",
+            "a seats of power"
+        )
+        val isMarchingPlayerStat = (current.contains("marcher") || current.contains("marching")) &&
+            current.contains("player") &&
+            current.contains(" at ") &&
+            !current.contains("seat of power") &&
+            !current.contains("seats of power") &&
+            !Regex("""\bsop\b""").containsMatchIn(current)
+        return isMarchingPlayerStat && continuesAtSop
     }
 
     /**
