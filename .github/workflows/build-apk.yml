@@ -50,11 +50,11 @@ jobs:
 
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
-              base64 -d debug.keystore.base64 > debug.keystore
+              tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
             elif [ -n "${DEBUG_KEYSTORE_BASE64}" ]; then
-              printf '%s' "${DEBUG_KEYSTORE_BASE64}" | base64 -d > debug.keystore
+              printf '%s' "${DEBUG_KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 -d > debug.keystore
             else
-              echo "::warning::debug.keystore not found. Generating a new keystore—add its SHA-1 to Firebase Console or set DEBUG_KEYSTORE_BASE64 secret so Google Sign-In succeeds."
+              echo "::warning::debug.keystore not found. Generating a temporary keystore—add DEBUG_KEYSTORE_BASE64 secret so Google Sign-In works and updates stay compatible."
               keytool -genkeypair -v \
                 -keystore debug.keystore \
                 -storepass android \
@@ -66,6 +66,7 @@ jobs:
                 -dname "CN=Android Debug,O=Android,C=US"
             fi
           fi
+          keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
 
           if [ -n "${DISCORD_BOT_TOKEN}" ]; then
             printf 'DISCORD_BOT_TOKEN=%s\n' "${DISCORD_BOT_TOKEN}" > .env
