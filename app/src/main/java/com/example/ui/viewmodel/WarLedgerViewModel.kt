@@ -141,6 +141,12 @@ data class StatFormState(
     val healthVsRanged: String = "",
     val healthVsCavalry: String = "",
     val healthVsSiege: String = "",
+    val defBaseAttack: String = "",
+    val defBaseDefense: String = "",
+    val defBaseHealth: String = "",
+    val defAttackVsPlayer: String = "",
+    val defDefenseVsPlayer: String = "",
+    val defHealthVsPlayer: String = "",
     val sopDefenderAttack: String = "",
     val sopDefenderDefense: String = "",
     val sopDefenderHealth: String = "",
@@ -239,6 +245,12 @@ data class StatFormState(
                 putIfPos(ExtendedCombatKeys.HEALTH_VS_RANGED, healthVsRanged)
                 putIfPos(ExtendedCombatKeys.HEALTH_VS_CAVALRY, healthVsCavalry)
                 putIfPos(ExtendedCombatKeys.HEALTH_VS_SIEGE, healthVsSiege)
+                putIfPos(ExtendedCombatKeys.DEF_BASE_ATTACK, defBaseAttack)
+                putIfPos(ExtendedCombatKeys.DEF_BASE_DEFENSE, defBaseDefense)
+                putIfPos(ExtendedCombatKeys.DEF_BASE_HEALTH, defBaseHealth)
+                putIfPos(ExtendedCombatKeys.DEF_ATTACK_VS_PLAYER, defAttackVsPlayer)
+                putIfPos(ExtendedCombatKeys.DEF_DEFENSE_VS_PLAYER, defDefenseVsPlayer)
+                putIfPos(ExtendedCombatKeys.DEF_HEALTH_VS_PLAYER, defHealthVsPlayer)
                 putIfPos(ExtendedCombatKeys.SOP_DEFENDER_ATTACK, sopDefenderAttack)
                 putIfPos(ExtendedCombatKeys.SOP_DEFENDER_DEFENSE, sopDefenderDefense)
                 putIfPos(ExtendedCombatKeys.SOP_DEFENDER_HEALTH, sopDefenderHealth)
@@ -304,6 +316,12 @@ data class StatFormState(
         healthVsRanged = draft.healthVsRanged?.let(::fmtDecimal) ?: healthVsRanged,
         healthVsCavalry = draft.healthVsCavalry?.let(::fmtDecimal) ?: healthVsCavalry,
         healthVsSiege = draft.healthVsSiege?.let(::fmtDecimal) ?: healthVsSiege,
+        defBaseAttack = draft.defBaseAttack?.let(::fmtDecimal) ?: defBaseAttack,
+        defBaseDefense = draft.defBaseDefense?.let(::fmtDecimal) ?: defBaseDefense,
+        defBaseHealth = draft.defBaseHealth?.let(::fmtDecimal) ?: defBaseHealth,
+        defAttackVsPlayer = draft.defAttackVsPlayer?.let(::fmtDecimal) ?: defAttackVsPlayer,
+        defDefenseVsPlayer = draft.defDefenseVsPlayer?.let(::fmtDecimal) ?: defDefenseVsPlayer,
+        defHealthVsPlayer = draft.defHealthVsPlayer?.let(::fmtDecimal) ?: defHealthVsPlayer,
         sopDefenderAttack = draft.sopDefenderAttack?.let(::fmtDecimal) ?: sopDefenderAttack,
         sopDefenderDefense = draft.sopDefenderDefense?.let(::fmtDecimal) ?: sopDefenderDefense,
         sopDefenderHealth = draft.sopDefenderHealth?.let(::fmtDecimal) ?: sopDefenderHealth,
@@ -371,6 +389,12 @@ data class StatFormState(
             healthVsRanged = nonZeroDouble(p.healthVsRanged),
             healthVsCavalry = nonZeroDouble(p.healthVsCavalry),
             healthVsSiege = nonZeroDouble(p.healthVsSiege),
+            defBaseAttack = nonZeroDouble(p.defBaseAttack),
+            defBaseDefense = nonZeroDouble(p.defBaseDefense),
+            defBaseHealth = nonZeroDouble(p.defBaseHealth),
+            defAttackVsPlayer = nonZeroDouble(p.defAttackVsPlayer),
+            defDefenseVsPlayer = nonZeroDouble(p.defDefenseVsPlayer),
+            defHealthVsPlayer = nonZeroDouble(p.defHealthVsPlayer),
             sopDefenderAttack = nonZeroDouble(p.sopDefenderAttack),
             sopDefenderDefense = nonZeroDouble(p.sopDefenderDefense),
             sopDefenderHealth = nonZeroDouble(p.sopDefenderHealth),

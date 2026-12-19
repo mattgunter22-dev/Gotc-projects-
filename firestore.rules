@@ -152,13 +152,15 @@ service cloud.firestore {
 
     function isValidExtendedCombat(m) {
       return m is map &&
-        m.size() <= 20 &&
+        m.size() <= 26 &&
         m.keys().hasOnly([
           'attackVsPlayerAtSop',
           'marchingAttackVsPlayerAtSop', 'marchingDefenseVsPlayerAtSop', 'marchingHealthVsPlayerAtSop',
           'rallyAttack', 'rallyDefense', 'rallyHealth',
           'attackVsStrategicTerrain', 'defenseVsStrategicTerrain', 'healthVsStrategicTerrain',
           'healthVsInfantry', 'healthVsRanged', 'healthVsCavalry', 'healthVsSiege',
+          'defBaseAttack', 'defBaseDefense', 'defBaseHealth',
+          'defAttackVsPlayer', 'defDefenseVsPlayer', 'defHealthVsPlayer',
           'sopDefenderAttack', 'sopDefenderDefense', 'sopDefenderHealth',
           'enemyAttackReduction', 'enemyDefenseReduction', 'enemyHealthReduction'
         ]) &&
@@ -176,6 +178,12 @@ service cloud.firestore {
         m.get('healthVsRanged', 0) >= 0 &&
         m.get('healthVsCavalry', 0) >= 0 &&
         m.get('healthVsSiege', 0) >= 0 &&
+        m.get('defBaseAttack', 0) >= 0 &&
+        m.get('defBaseDefense', 0) >= 0 &&
+        m.get('defBaseHealth', 0) >= 0 &&
+        m.get('defAttackVsPlayer', 0) >= 0 &&
+        m.get('defDefenseVsPlayer', 0) >= 0 &&
+        m.get('defHealthVsPlayer', 0) >= 0 &&
         m.get('sopDefenderAttack', 0) >= 0 &&
         m.get('sopDefenderDefense', 0) >= 0 &&
         m.get('sopDefenderHealth', 0) >= 0 &&
@@ -632,20 +640,22 @@ service cloud.firestore {
 
         allow update: if isValidId(teamId) &&
           isValidId(memberId) &&
-          isValidPlayerStatProfile(incoming(), teamId) &&
           incoming().teamId == existing().teamId &&
           incoming().ownerUid == existing().ownerUid &&
           incoming().createdAt == existing().createdAt &&
-          isTeamMember(teamId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(memberMutableKeys()) &&
+          isValidPlayerStatProfile(incoming(), teamId) &&
           (
-            (existing().ownerUid == request.auth.uid || isTeamLeader(teamId)) &&
-            incoming().diff(existing()).affectedKeys().hasOnly(memberMutableKeys())
+            (existing().ownerUid == request.auth.uid && isTeamMember(teamId)) ||
+            isTeamLeader(teamId)
           );
 
         allow delete: if isValidId(teamId) &&
           isValidId(memberId) &&
-          isTeamMember(teamId) &&
-          (existing().ownerUid == request.auth.uid || isTeamLeader(teamId));
+          (
+            (existing().ownerUid == request.auth.uid && isTeamMember(teamId)) ||
+            isTeamLeader(teamId)
+          );
 
         // --- STAT HISTORY SUBCOLLECTION (IMMUTABLE SNAPSHOTS, PRIVATE LEADER VAULT) ---
         match /history/{snapshotId} {

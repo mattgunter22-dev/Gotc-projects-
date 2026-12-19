@@ -88,6 +88,12 @@ fun CompareScreen(
 
         val leftBattle = remember(leftMember) { GotBattleEngine.calculate(leftMember) }
         val rightBattle = remember(rightMember) { GotBattleEngine.calculate(rightMember) }
+        val leftAttacksRight = remember(leftMember, rightMember) {
+            GotBattleEngine.simulateCombatRound(attacker = leftMember, defender = rightMember)
+        }
+        val rightAttacksLeft = remember(leftMember, rightMember) {
+            GotBattleEngine.simulateCombatRound(attacker = rightMember, defender = leftMember)
+        }
 
         LazyColumn(
             modifier = Modifier
@@ -161,7 +167,8 @@ fun CompareScreen(
             // Headline Combat Power & Capacities
             item {
                 ComparisonSectionCard(title = "Battle Power & Capacities") {
-                    CompareLongRow("Effective March Power", leftBattle.effectiveMarchPower, rightBattle.effectiveMarchPower, compact = true)
+                    CompareLongRow("Effective Attack March Power", leftBattle.effectiveMarchPower, rightBattle.effectiveMarchPower, compact = true)
+                    CompareLongRow("Effective Defense Power", leftBattle.defendingEffectivePower, rightBattle.defendingEffectivePower, compact = true)
                     CompareLongRow("PvP Solo March Size", leftBattle.effectivePvpMarchSize, rightBattle.effectivePvpMarchSize, compact = false)
                     CompareLongRow("Player-Owned SoP March", leftBattle.effectivePlayerSopMarchSize, rightBattle.effectivePlayerSopMarchSize, compact = false)
                     CompareLongRow("Rally Capacity", leftMember.rallyCapacity, rightMember.rallyCapacity, compact = false)
@@ -171,15 +178,50 @@ fun CompareScreen(
                 }
             }
 
+            // Head-to-Head Combat Resolution & Damage (Exact GoT:C Round Formula)
+            item {
+                ComparisonSectionCard(title = "Combat Resolution (Per Round)") {
+                    CompareLongRow(
+                        label = "Raw Outgoing Damage",
+                        left = leftAttacksRight.rawOutgoingDamage.toLong(),
+                        right = rightAttacksLeft.rawOutgoingDamage.toLong(),
+                        compact = true
+                    )
+                    CompareLongRow(
+                        label = "Mitigated Dmg Inflicted",
+                        left = leftAttacksRight.mitigatedDamageTaken.toLong(),
+                        right = rightAttacksLeft.mitigatedDamageTaken.toLong(),
+                        compact = true
+                    )
+                    CompareLongRow(
+                        label = "Enemy Troops Lost / Rd",
+                        left = leftAttacksRight.defenderTroopsLostPerRound,
+                        right = rightAttacksLeft.defenderTroopsLostPerRound,
+                        compact = false
+                    )
+                    ComparePercentRow(
+                        label = "Wall Dmg Mitigated",
+                        left = rightAttacksLeft.defenseMitigationPercent,
+                        right = leftAttacksRight.defenseMitigationPercent
+                    )
+                    Text(
+                        text = "${leftMember.playerName} (${leftAttacksRight.triangleMultiplier}× tri) vs ${rightMember.playerName} (${rightAttacksLeft.triangleMultiplier}× tri) • Attack uses Area 2, Defense uses Area 3.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             // Stacked Offensive & Defensive Stats
             item {
                 ComparisonSectionCard(title = "Stacked Combat Multipliers (%)") {
-                    ComparePercentRow("Stacked Marching Atk", leftBattle.stackedMarchingAttack, rightBattle.stackedMarchingAttack)
-                    ComparePercentRow("Stacked Marching Def", leftBattle.stackedMarchingDefense, rightBattle.stackedMarchingDefense)
-                    ComparePercentRow("Stacked Marching HP", leftBattle.stackedMarchingHealth, rightBattle.stackedMarchingHealth)
+                    ComparePercentRow("Attack Area Stacked Atk", leftBattle.stackedMarchingAttack, rightBattle.stackedMarchingAttack)
+                    ComparePercentRow("Attack Area Stacked Def", leftBattle.stackedMarchingDefense, rightBattle.stackedMarchingDefense)
+                    ComparePercentRow("Attack Area Stacked HP", leftBattle.stackedMarchingHealth, rightBattle.stackedMarchingHealth)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ComparePercentRow("Wall Defending Def", leftBattle.stackedDefendingDefense, rightBattle.stackedDefendingDefense)
-                    ComparePercentRow("Wall Defending HP", leftBattle.stackedDefendingHealth, rightBattle.stackedDefendingHealth)
+                    ComparePercentRow("Defense Area Stacked Atk", leftBattle.stackedDefendingAttack, rightBattle.stackedDefendingAttack)
+                    ComparePercentRow("Defense Area Stacked Def", leftBattle.stackedDefendingDefense, rightBattle.stackedDefendingDefense)
+                    ComparePercentRow("Defense Area Stacked HP", leftBattle.stackedDefendingHealth, rightBattle.stackedDefendingHealth)
                 }
             }
 
@@ -216,6 +258,14 @@ fun CompareScreen(
             // Area 3: Dedicated Defense, SoP Hold, Defender & Debuff Comparison
             item {
                 ComparisonSectionCard(title = "${strings.areaDefenseTitle} (%)") {
+                    ComparePercentRow("Defense Base Attack", leftMember.defBaseAttack, rightMember.defBaseAttack)
+                    ComparePercentRow("Defense Base Defense", leftMember.defBaseDefense, rightMember.defBaseDefense)
+                    ComparePercentRow("Defense Base Health", leftMember.defBaseHealth, rightMember.defBaseHealth)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    ComparePercentRow("Defense Atk vs. Player", leftMember.defAttackVsPlayer, rightMember.defAttackVsPlayer)
+                    ComparePercentRow("Defense Def vs. Player", leftMember.defDefenseVsPlayer, rightMember.defDefenseVsPlayer)
+                    ComparePercentRow("Defense HP vs. Player", leftMember.defHealthVsPlayer, rightMember.defHealthVsPlayer)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     ComparePercentRow(strings.defenseVsPlayerSop, leftMember.defenseVsPlayerAtSop, rightMember.defenseVsPlayerAtSop)
                     ComparePercentRow(strings.healthVsPlayerSop, leftMember.healthVsPlayerAtSop, rightMember.healthVsPlayerAtSop)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

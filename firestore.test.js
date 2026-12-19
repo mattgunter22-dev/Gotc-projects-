@@ -186,6 +186,12 @@ function makeMemberPayload(ownerUid, teamId = TEAM_ID) {
       healthVsRanged: 145.0,
       healthVsCavalry: 130.0,
       healthVsSiege: 15.0,
+      defBaseAttack: 810.5,
+      defBaseDefense: 1120.75,
+      defBaseHealth: 980.25,
+      defAttackVsPlayer: 740.0,
+      defDefenseVsPlayer: 1295.4,
+      defHealthVsPlayer: 1140.8,
       sopDefenderAttack: 290.0,
       sopDefenderDefense: 340.0,
       sopDefenderHealth: 325.0,
@@ -373,9 +379,19 @@ test("End-to-end 2-Code Hierarchy & Cascading Main Account Suspend/Revoke", asyn
   );
   await assertSucceeds(submitStats.commit());
 
-  // 7. Code-1 War Leader CAN see Submitter A's full stats & history!
+  // 7. Code-1 War Leader CAN see and update Submitter A's full stats (26-key extendedCombat) & history!
   await assertSucceeds(
     subLeaderDb.collection("teams").doc(TEAM_ID).collection("members").where("teamId", "==", TEAM_ID).get()
+  );
+  await assertSucceeds(
+    subLeaderDb.collection("teams").doc(TEAM_ID).collection("members").doc(SUBMITTER_A_UID).update({
+      extendedCombat: {
+        ...makeMemberPayload(SUBMITTER_A_UID).extendedCombat,
+        defBaseDefense: 1410.5,
+        defDefenseVsPlayer: 1525.25,
+      },
+      updatedAt: pastDate(700),
+    })
   );
   await assertSucceeds(
     subLeaderDb
@@ -672,7 +688,7 @@ test("Discord Activity Checks: War Leaders can post/sync roll calls while Submit
       })
   );
 
-  // Allow valid create & update with full 20-key extendedCombat
+  // Allow valid create & update with full 26-key extendedCombat
   const validMemberRef = leaderDb.collection("teams").doc(TEAM_ID).collection("members").doc(MAIN_UID);
   await assertSucceeds(validMemberRef.set(makeMemberPayload(MAIN_UID, TEAM_ID)));
   await assertSucceeds(
@@ -680,6 +696,8 @@ test("Discord Activity Checks: War Leaders can post/sync roll calls while Submit
       extendedCombat: {
         ...makeMemberPayload(MAIN_UID, TEAM_ID).extendedCombat,
         rallyAttack: 555.5,
+        defBaseDefense: 1350.25,
+        defDefenseVsPlayer: 1420.5,
         enemyAttackReduction: 210.0,
       },
       updatedAt: pastDate(200),

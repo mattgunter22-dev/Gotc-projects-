@@ -109,6 +109,12 @@ class ScreenshotScannerService {
             "healthVsRanged" to Schema.double(description = "Health vs. Player's Ranged %", nullable = true),
             "healthVsCavalry" to Schema.double(description = "Health vs. Player's Cavalry %", nullable = true),
             "healthVsSiege" to Schema.double(description = "Health vs. Player's Siege %", nullable = true),
+            "defBaseAttack" to Schema.double(description = "Area 3 Defense-set Base Attack % (only from Defense screenshots)", nullable = true),
+            "defBaseDefense" to Schema.double(description = "Area 3 Defense-set Base Defense % (only from Defense screenshots)", nullable = true),
+            "defBaseHealth" to Schema.double(description = "Area 3 Defense-set Base Health % (only from Defense screenshots)", nullable = true),
+            "defAttackVsPlayer" to Schema.double(description = "Area 3 Defense-set Attack vs. Player % (only from Defense screenshots)", nullable = true),
+            "defDefenseVsPlayer" to Schema.double(description = "Area 3 Defense-set Defense vs. Player % (only from Defense screenshots)", nullable = true),
+            "defHealthVsPlayer" to Schema.double(description = "Area 3 Defense-set Health vs. Player % (only from Defense screenshots)", nullable = true),
             "sopDefenderAttack" to Schema.double(description = "Attack Defending / Reinforcing Seat of Power %", nullable = true),
             "sopDefenderDefense" to Schema.double(description = "Defense Defending / Reinforcing Seat of Power %", nullable = true),
             "sopDefenderHealth" to Schema.double(description = "Health Defending / Reinforcing Seat of Power %", nullable = true),
@@ -134,6 +140,8 @@ class ScreenshotScannerService {
             "rallyAttack", "rallyDefense", "rallyHealth",
             "attackVsStrategicTerrain", "defenseVsStrategicTerrain", "healthVsStrategicTerrain",
             "healthVsInfantry", "healthVsRanged", "healthVsCavalry", "healthVsSiege",
+            "defBaseAttack", "defBaseDefense", "defBaseHealth",
+            "defAttackVsPlayer", "defDefenseVsPlayer", "defHealthVsPlayer",
             "sopDefenderAttack", "sopDefenderDefense", "sopDefenderHealth",
             "enemyAttackReduction", "enemyDefenseReduction", "enemyHealthReduction"
         )
@@ -218,10 +226,10 @@ class ScreenshotScannerService {
             """.trimIndent()
 
             StatScreenshotArea.ATTACK -> """
-                FOCUS AREA: ALL OFFENSIVE & ATTACKING COMBAT STATS — ATTACK %, DEFENSE % & HEALTH % (3 screenshots for ${preferredTroop.displayName}).
-                Extract ALL Attack, Defense, and Health stats involved in GoT:C PvP/SoP/Rally attacking combat (and player banner if visible):
-                1. Base Combat: troopAttack (Base Attack %), troopDefense (Base Defense %), troopHealth (Base Health %)
-                2. vs. Player: troopAttackVsPlayer, troopDefenseVsPlayer, troopHealthVsPlayer
+                FOCUS AREA: AREA 2 — ATTACK SUBMISSIONS ONLY (3 screenshots for ${preferredTroop.displayName}).
+                Extract ONLY Attacking / Offensive combat stats (and player banner if visible):
+                1. Base Combat (Attack Set): troopAttack (Base Attack %), troopDefense (Base Defense %), troopHealth (Base Health %)
+                2. vs. Player (Attack Set): troopAttackVsPlayer, troopDefenseVsPlayer, troopHealthVsPlayer
                 3. While Marching vs. Player: marchingAttackVsPlayer, marchingDefenseVsPlayer, marchingHealthVsPlayer
                 4. Attacking / Marching vs. Player at Seat of Power (SoP): attackVsPlayerAtSop, marchingAttackVsPlayerAtSop, marchingDefenseVsPlayerAtSop, marchingHealthVsPlayerAtSop
                 5. Rally Combat: rallyAttack, rallyDefense, rallyHealth
@@ -230,23 +238,29 @@ class ScreenshotScannerService {
                    - attackVsInfantry, attackVsRanged, attackVsCavalry, attackVsSiege
                    - defenseVsInfantry, defenseVsRanged, defenseVsCavalry, defenseVsSiege
                    - healthVsInfantry, healthVsRanged, healthVsCavalry, healthVsSiege
-                8. If rows labeled 'Defender Attack', 'Defender Defense', or 'Defender Health' are visible in the screenshot, ALWAYS map them to defenderAttack, defenderDefense, defenderHealth (never into troopAttack/troopDefense/troopHealth).
-                STRICTLY IGNORE ALL Creature Combat stats ("vs. Creatures"). Leave Capacity fields null.
+                STRICTLY IGNORE ALL Creature Combat stats ("vs. Creatures"). Leave ALL Capacity fields and ALL Area 3 Defense fields (defBase*, def*VsPlayer, defenseVsPlayerAtSop, healthVsPlayerAtSop, defender*, sopDefender*, enemy*Reduction) null.
             """.trimIndent()
 
             StatScreenshotArea.DEFENSE -> """
-                FOCUS AREA: DEFENSE, HOLDING SoP, DEFENDER & ENEMY DEBUFF STATS — ATTACK %, DEFENSE % & HEALTH % (3 screenshots for ${preferredTroop.displayName}).
-                Extract ALL defending/holding/debuff GoT:C PvP & SoP combat stats (and player banner if visible):
-                1. Defender Stats (exact GoT:C row labels — gold shield icons, often shown as a cropped 3-row strip):
+                FOCUS AREA: AREA 3 — DEFENSE SUBMISSIONS ONLY (3 screenshots for ${preferredTroop.displayName}).
+                Extract ONLY Defending / Holding / Defender / Enemy Reduction stats (and player banner if visible):
+                1. Defense Set Base Combat (if shown in Defense screenshots):
+                   - Base Attack % -> defBaseAttack
+                   - Base Defense % -> defBaseDefense
+                   - Base Health % -> defBaseHealth
+                2. Defense Set vs. Player (if shown in Defense screenshots):
+                   - Attack vs. Player % -> defAttackVsPlayer
+                   - Defense vs. Player % -> defDefenseVsPlayer
+                   - Health vs. Player % -> defHealthVsPlayer
+                3. Defender Stats (exact GoT:C row labels — gold shield icons, often shown as a cropped 3-row strip):
                    - 'Defender Attack' -> defenderAttack (e.g., '+23.78%' -> 23.78)
                    - 'Defender Defense' -> defenderDefense (e.g., '+88.584%' -> 88.584)
                    - 'Defender Health' -> defenderHealth (e.g., '+117.208%' -> 117.208)
-                   CRITICAL: NEVER put 'Defender Attack/Defense/Health' into troopAttack/troopDefense/troopHealth or sopDefender*. Only use sopDefender* when the label explicitly mentions Seat of Power / SoP.
-                2. vs. Player at Seat of Power (SoP): defenseVsPlayerAtSop, healthVsPlayerAtSop
-                3. Defending / Reinforcing Seat of Power: sopDefenderAttack, sopDefenderDefense, sopDefenderHealth
-                4. Base & vs. Player Defense/Health (if shown): troopDefense, troopHealth, troopDefenseVsPlayer, troopHealthVsPlayer
-                5. Enemy Combat Debuffs / Reductions vs. Player: enemyAttackReduction, enemyDefenseReduction, enemyHealthReduction
-                STRICTLY IGNORE ALL Creature Combat stats ("vs. Creatures"). Leave Capacity fields null.
+                   CRITICAL: NEVER put 'Defender Attack/Defense/Health' into defBase* or sopDefender*. Only use sopDefender* when the label explicitly mentions Seat of Power / SoP.
+                4. vs. Player at Seat of Power (SoP): defenseVsPlayerAtSop, healthVsPlayerAtSop
+                5. Defending / Reinforcing Seat of Power: sopDefenderAttack, sopDefenderDefense, sopDefenderHealth
+                6. Enemy Combat Debuffs / Reductions vs. Player: enemyAttackReduction, enemyDefenseReduction, enemyHealthReduction
+                STRICTLY IGNORE ALL Creature Combat stats ("vs. Creatures"). Leave ALL Capacity fields and ALL Area 2 Attack fields (troop*, marching*, attackVsPlayerAtSop, rally*, *StrategicTerrain, *VsInfantry/Ranged/Cavalry/Siege) null.
             """.trimIndent()
         }
 
@@ -280,11 +294,125 @@ class ScreenshotScannerService {
             if (rawJson.isBlank()) {
                 throw IllegalStateException("Scanner returned an empty response.")
             }
-            return parseStructuredJson(rawJson)
+            return filterDraftForArea(area, parseStructuredJson(rawJson))
         } finally {
             bitmaps.forEach { if (!it.isRecycled) it.recycle() }
         }
     }
+
+    /**
+     * Enforces strict area-level isolation so screenshots submitted in Area 1 (Capacities),
+     * Area 2 (Attack), or Area 3 (Defense) can ONLY populate their own area's fields.
+     */
+    private fun filterDraftForArea(area: StatScreenshotArea, raw: ParsedStatDraft): ParsedStatDraft {
+        val filtered = when (area) {
+            StatScreenshotArea.CAPACITIES -> ParsedStatDraft(
+                playerName = raw.playerName,
+                allegianceTag = raw.allegianceTag,
+                keepLevel = raw.keepLevel,
+                accountPower = raw.accountPower,
+                marchSlots = raw.marchSlots,
+                marchSize = raw.marchSize,
+                singleMarchSizeVsPlayer = raw.singleMarchSizeVsPlayer,
+                marchSizeVsSop = raw.marchSizeVsSop,
+                marchSizeReinforcingSop = raw.marchSizeReinforcingSop,
+                marchSizeReinforcingOwnSop = raw.marchSizeReinforcingOwnSop,
+                marchSizeVsPlayerOwnedSop = raw.marchSizeVsPlayerOwnedSop,
+                marchSizeVsStrategicTerrain = raw.marchSizeVsStrategicTerrain,
+                percentMaxMarchSize = raw.percentMaxMarchSize,
+                rallyCapacity = raw.rallyCapacity,
+                reinforcementCapacity = raw.reinforcementCapacity
+            )
+
+            StatScreenshotArea.ATTACK -> ParsedStatDraft(
+                playerName = raw.playerName,
+                allegianceTag = raw.allegianceTag,
+                keepLevel = raw.keepLevel,
+                accountPower = raw.accountPower,
+                detectedTroop = raw.detectedTroop,
+                troopAttack = raw.troopAttack,
+                troopDefense = raw.troopDefense,
+                troopHealth = raw.troopHealth,
+                troopAttackVsPlayer = raw.troopAttackVsPlayer,
+                troopDefenseVsPlayer = raw.troopDefenseVsPlayer,
+                troopHealthVsPlayer = raw.troopHealthVsPlayer,
+                marchingAttackVsPlayer = raw.marchingAttackVsPlayer,
+                marchingDefenseVsPlayer = raw.marchingDefenseVsPlayer,
+                marchingHealthVsPlayer = raw.marchingHealthVsPlayer,
+                attackVsPlayerAtSop = raw.attackVsPlayerAtSop,
+                marchingAttackVsPlayerAtSop = raw.marchingAttackVsPlayerAtSop,
+                marchingDefenseVsPlayerAtSop = raw.marchingDefenseVsPlayerAtSop,
+                marchingHealthVsPlayerAtSop = raw.marchingHealthVsPlayerAtSop,
+                rallyAttack = raw.rallyAttack,
+                rallyDefense = raw.rallyDefense,
+                rallyHealth = raw.rallyHealth,
+                attackVsStrategicTerrain = raw.attackVsStrategicTerrain,
+                defenseVsStrategicTerrain = raw.defenseVsStrategicTerrain,
+                healthVsStrategicTerrain = raw.healthVsStrategicTerrain,
+                attackVsInfantry = raw.attackVsInfantry,
+                attackVsRanged = raw.attackVsRanged,
+                attackVsCavalry = raw.attackVsCavalry,
+                attackVsSiege = raw.attackVsSiege,
+                defenseVsInfantry = raw.defenseVsInfantry,
+                defenseVsRanged = raw.defenseVsRanged,
+                defenseVsCavalry = raw.defenseVsCavalry,
+                defenseVsSiege = raw.defenseVsSiege,
+                healthVsInfantry = raw.healthVsInfantry,
+                healthVsRanged = raw.healthVsRanged,
+                healthVsCavalry = raw.healthVsCavalry,
+                healthVsSiege = raw.healthVsSiege
+            )
+
+            StatScreenshotArea.DEFENSE -> ParsedStatDraft(
+                playerName = raw.playerName,
+                allegianceTag = raw.allegianceTag,
+                keepLevel = raw.keepLevel,
+                accountPower = raw.accountPower,
+                // If model put Defense-set base/vs-player rows in troop*, reroute safely to Defense fields
+                defBaseAttack = raw.defBaseAttack ?: raw.troopAttack,
+                defBaseDefense = raw.defBaseDefense ?: raw.troopDefense,
+                defBaseHealth = raw.defBaseHealth ?: raw.troopHealth,
+                defAttackVsPlayer = raw.defAttackVsPlayer ?: raw.troopAttackVsPlayer,
+                defDefenseVsPlayer = raw.defDefenseVsPlayer ?: raw.troopDefenseVsPlayer,
+                defHealthVsPlayer = raw.defHealthVsPlayer ?: raw.troopHealthVsPlayer,
+                defenseVsPlayerAtSop = raw.defenseVsPlayerAtSop,
+                healthVsPlayerAtSop = raw.healthVsPlayerAtSop,
+                defenderAttack = raw.defenderAttack,
+                defenderDefense = raw.defenderDefense,
+                defenderHealth = raw.defenderHealth,
+                sopDefenderAttack = raw.sopDefenderAttack,
+                sopDefenderDefense = raw.sopDefenderDefense,
+                sopDefenderHealth = raw.sopDefenderHealth,
+                enemyAttackReduction = raw.enemyAttackReduction,
+                enemyDefenseReduction = raw.enemyDefenseReduction,
+                enemyHealthReduction = raw.enemyHealthReduction
+            )
+        }
+        return filtered.copy(fieldsExtractedCount = countNonNullFields(filtered))
+    }
+
+    private fun countNonNullFields(d: ParsedStatDraft): Int = listOf<Any?>(
+        d.playerName, d.allegianceTag, d.keepLevel, d.accountPower,
+        d.marchSlots, d.marchSize, d.singleMarchSizeVsPlayer, d.marchSizeVsSop,
+        d.marchSizeReinforcingSop, d.marchSizeReinforcingOwnSop, d.marchSizeVsPlayerOwnedSop,
+        d.marchSizeVsStrategicTerrain, d.percentMaxMarchSize, d.rallyCapacity, d.reinforcementCapacity,
+        d.troopAttack, d.troopDefense, d.troopHealth,
+        d.troopAttackVsPlayer, d.troopDefenseVsPlayer, d.troopHealthVsPlayer,
+        d.attackVsInfantry, d.attackVsRanged, d.attackVsCavalry, d.attackVsSiege,
+        d.defenseVsInfantry, d.defenseVsRanged, d.defenseVsCavalry, d.defenseVsSiege,
+        d.marchingAttackVsPlayer, d.marchingDefenseVsPlayer, d.marchingHealthVsPlayer,
+        d.defenseVsPlayerAtSop, d.healthVsPlayerAtSop,
+        d.defenderAttack, d.defenderDefense, d.defenderHealth,
+        d.attackVsPlayerAtSop, d.marchingAttackVsPlayerAtSop,
+        d.marchingDefenseVsPlayerAtSop, d.marchingHealthVsPlayerAtSop,
+        d.rallyAttack, d.rallyDefense, d.rallyHealth,
+        d.attackVsStrategicTerrain, d.defenseVsStrategicTerrain, d.healthVsStrategicTerrain,
+        d.healthVsInfantry, d.healthVsRanged, d.healthVsCavalry, d.healthVsSiege,
+        d.defBaseAttack, d.defBaseDefense, d.defBaseHealth,
+        d.defAttackVsPlayer, d.defDefenseVsPlayer, d.defHealthVsPlayer,
+        d.sopDefenderAttack, d.sopDefenderDefense, d.sopDefenderHealth,
+        d.enemyAttackReduction, d.enemyDefenseReduction, d.enemyHealthReduction
+    ).count { it != null }
 
     suspend fun scanScreenshots(
         context: Context,
@@ -425,6 +553,12 @@ class ScreenshotScannerService {
             healthVsRanged = optDoubleVal("healthVsRanged")?.coerceAtLeast(0.0),
             healthVsCavalry = optDoubleVal("healthVsCavalry")?.coerceAtLeast(0.0),
             healthVsSiege = optDoubleVal("healthVsSiege")?.coerceAtLeast(0.0),
+            defBaseAttack = optDoubleVal("defBaseAttack")?.coerceAtLeast(0.0),
+            defBaseDefense = optDoubleVal("defBaseDefense")?.coerceAtLeast(0.0),
+            defBaseHealth = optDoubleVal("defBaseHealth")?.coerceAtLeast(0.0),
+            defAttackVsPlayer = optDoubleVal("defAttackVsPlayer")?.coerceAtLeast(0.0),
+            defDefenseVsPlayer = optDoubleVal("defDefenseVsPlayer")?.coerceAtLeast(0.0),
+            defHealthVsPlayer = optDoubleVal("defHealthVsPlayer")?.coerceAtLeast(0.0),
             sopDefenderAttack = optDoubleVal("sopDefenderAttack")?.coerceAtLeast(0.0),
             sopDefenderDefense = optDoubleVal("sopDefenderDefense")?.coerceAtLeast(0.0),
             sopDefenderHealth = optDoubleVal("sopDefenderHealth")?.coerceAtLeast(0.0),

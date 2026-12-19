@@ -274,12 +274,12 @@ fun SubmitStatsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Live Effective March Power",
+                                text = "Live Attack & Defense Power",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = ext.amberFg
                             )
                             Text(
-                                text = "PvP March ${WarFormatters.integer(livePreview.effectivePvpMarchSize)} • Atk ${WarFormatters.percent(livePreview.stackedMarchingAttack)} • Def ${WarFormatters.percent(livePreview.stackedDefendingDefense)}",
+                                text = "PvP March ${WarFormatters.integer(livePreview.effectivePvpMarchSize)} • Atk ${WarFormatters.percent(livePreview.stackedMarchingAttack)} • Def ${WarFormatters.percent(livePreview.stackedDefendingDefense)} (${WarFormatters.compact(livePreview.defendingEffectivePower)})",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -876,7 +876,7 @@ fun SubmitStatsScreen(
                     area = StatScreenshotArea.DEFENSE,
                     areaNumber = "AREA 3",
                     title = "$troopLabel — ${strings.areaDefenseTitle}",
-                    subtitle = "Submit 3 Defense screenshots: vs. Player at SoP, Keep Defender, Reinforcing/Defending SoP & Enemy Combat Reductions (Atk / Def / HP).",
+                    subtitle = "Submit 3 Defense screenshots: Base Defense, vs. Player, vs. Player at SoP, Keep Defender, Reinforcing SoP & Enemy Reductions (all stats here apply ONLY to Defense).",
                     icon = Icons.Rounded.Shield,
                     accentBg = ext.gainBg,
                     accentFg = ext.gainFg,
@@ -899,6 +899,80 @@ fun SubmitStatsScreen(
                     },
                     onScanThisArea = { onScanArea(StatScreenshotArea.DEFENSE) }
                 ) {
+                    Text(
+                        text = "Defense Gear — Base $troopLabel Stats (%)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NumericField(
+                            label = "Def Base Atk",
+                            value = formState.defBaseAttack,
+                            onValueChange = { v -> onUpdateForm { it.copy(defBaseAttack = v) } },
+                            isDecimal = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("def_base_attack_input")
+                        )
+                        NumericField(
+                            label = "Def Base Def",
+                            value = formState.defBaseDefense,
+                            onValueChange = { v -> onUpdateForm { it.copy(defBaseDefense = v) } },
+                            isDecimal = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("def_base_defense_input")
+                        )
+                        NumericField(
+                            label = "Def Base HP",
+                            value = formState.defBaseHealth,
+                            onValueChange = { v -> onUpdateForm { it.copy(defBaseHealth = v) } },
+                            isDecimal = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("def_base_health_input")
+                        )
+                    }
+
+                    Text(
+                        text = "Defense Gear — $troopLabel vs. Player (%)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NumericField(
+                            label = "Def Atk vs. P",
+                            value = formState.defAttackVsPlayer,
+                            onValueChange = { v -> onUpdateForm { it.copy(defAttackVsPlayer = v) } },
+                            isDecimal = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("def_attack_vs_player_input")
+                        )
+                        NumericField(
+                            label = "Def Def vs. P",
+                            value = formState.defDefenseVsPlayer,
+                            onValueChange = { v -> onUpdateForm { it.copy(defDefenseVsPlayer = v) } },
+                            isDecimal = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("def_defense_vs_player_input")
+                        )
+                        NumericField(
+                            label = "Def HP vs. P",
+                            value = formState.defHealthVsPlayer,
+                            onValueChange = { v -> onUpdateForm { it.copy(defHealthVsPlayer = v) } },
+                            isDecimal = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("def_health_vs_player_input")
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
                     Text(
                         text = "Defense & Health vs. Player at SoP (%)",
                         style = MaterialTheme.typography.labelLarge,

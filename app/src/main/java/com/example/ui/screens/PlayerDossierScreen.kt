@@ -282,25 +282,77 @@ fun PlayerDossierScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             StatMetricPill(
-                                label = "Stacked March Atk",
+                                label = "Stacked Attack Atk",
                                 value = WarFormatters.percent(battle.stackedMarchingAttack),
                                 accentColor = ext.troopForeground(member.troopEnum()),
                                 modifier = Modifier.weight(1f)
                             )
                             StatMetricPill(
-                                label = "Stacked March Def",
+                                label = "Stacked Attack Def",
                                 value = WarFormatters.percent(battle.stackedMarchingDefense),
                                 modifier = Modifier.weight(1f)
                             )
                             StatMetricPill(
-                                label = "Stacked March HP",
+                                label = "Stacked Attack HP",
                                 value = WarFormatters.percent(battle.stackedMarchingHealth),
                                 modifier = Modifier.weight(1f)
                             )
                         }
 
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            StatMetricPill(
+                                label = "Raw Outgoing Dmg",
+                                value = WarFormatters.compact(battle.attackRawOutgoingDamage.toLong()),
+                                accentColor = ext.amberFg,
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatMetricPill(
+                                label = "Atk Dmg Mitigated",
+                                value = "${"%.1f".format(java.util.Locale.US, battle.attackDamageMitigationPercent)}%",
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatMetricPill(
+                                label = "Triangle × Range",
+                                value = "${"%.2f".format(java.util.Locale.US, battle.triangleMultiplier)}×${"%.2f".format(java.util.Locale.US, battle.attackRangeModifier)}",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
                         Text(
-                            text = "Keep / Holding SoP Defense (excludes While Marching): Def ${WarFormatters.percent(battle.stackedDefendingDefense)} • HP ${WarFormatters.percent(battle.stackedDefendingHealth)} • Def Power ${WarFormatters.compact(battle.defendingEffectivePower)}",
+                            text = "Attack Per Troop (Area 2): Atk ${"%.1f".format(java.util.Locale.US, battle.attackEffectiveAtkPerTroop)} • Def ${"%.1f".format(java.util.Locale.US, battle.attackEffectiveDefPerTroop)} • HP ${"%.1f".format(java.util.Locale.US, battle.attackEffectiveHpPerTroop)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            StatMetricPill(
+                                label = "Defense Power",
+                                value = WarFormatters.compact(battle.defendingEffectivePower),
+                                accentColor = ext.gainFg,
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatMetricPill(
+                                label = "Wall Outgoing Dmg",
+                                value = WarFormatters.compact(battle.defenseRawOutgoingDamage.toLong()),
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatMetricPill(
+                                label = "Wall Dmg Mitigated",
+                                value = "${"%.1f".format(java.util.Locale.US, battle.defenseDamageMitigationPercent)}%",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        Text(
+                            text = "Area 3 Defense (Defense stats only): Atk ${WarFormatters.percent(battle.stackedDefendingAttack)} • Def ${WarFormatters.percent(battle.stackedDefendingDefense)} • HP ${WarFormatters.percent(battle.stackedDefendingHealth)} | Per Troop: ${"%.1f".format(java.util.Locale.US, battle.defenseEffectiveAtkPerTroop)} / ${"%.1f".format(java.util.Locale.US, battle.defenseEffectiveDefPerTroop)} / ${"%.1f".format(java.util.Locale.US, battle.defenseEffectiveHpPerTroop)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -494,10 +546,18 @@ fun PlayerDossierScreen(
                 ExpandableStatSection(
                     sectionNumber = "3",
                     title = "$troopName — ${strings.areaDefenseTitle}",
-                    subtitle = "SoP Hold, Keep Defender, Reinforcing SoP & Enemy Debuffs",
+                    subtitle = "Base Defense, vs. Player, SoP Hold, Keep Defender, Reinforcing SoP & Enemy Debuffs",
                     expanded = sec3Open,
                     onToggle = { sec3Open = !sec3Open }
                 ) {
+                    DossierStatRow("$troopName Defense Base Attack", WarFormatters.percent(member.defBaseAttack))
+                    DossierStatRow("$troopName Defense Base Defense", WarFormatters.percent(member.defBaseDefense))
+                    DossierStatRow("$troopName Defense Base Health", WarFormatters.percent(member.defBaseHealth))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    DossierStatRow("$troopName Defense Atk vs. Player", WarFormatters.percent(member.defAttackVsPlayer))
+                    DossierStatRow("$troopName Defense Def vs. Player", WarFormatters.percent(member.defDefenseVsPlayer))
+                    DossierStatRow("$troopName Defense HP vs. Player", WarFormatters.percent(member.defHealthVsPlayer))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     DossierStatRow("$troopName ${strings.defenseVsPlayerSop}", WarFormatters.percent(member.defenseVsPlayerAtSop))
                     DossierStatRow("$troopName ${strings.healthVsPlayerSop}", WarFormatters.percent(member.healthVsPlayerAtSop))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

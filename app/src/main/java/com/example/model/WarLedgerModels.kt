@@ -123,7 +123,7 @@ enum class StatScreenshotArea(
     DEFENSE(
         title = "Defense, SoP Hold & Defender Stats",
         shortLabel = "Defense",
-        slotLabels = listOf("SoP Defense / HP", "Keep Defender", "SoP Reinforce / Debuff")
+        slotLabels = listOf("Base Defense", "vs. Player", "SoP & Defender")
     )
 }
 
@@ -142,6 +142,12 @@ object ExtendedCombatKeys {
     const val HEALTH_VS_RANGED = "healthVsRanged"
     const val HEALTH_VS_CAVALRY = "healthVsCavalry"
     const val HEALTH_VS_SIEGE = "healthVsSiege"
+    const val DEF_BASE_ATTACK = "defBaseAttack"
+    const val DEF_BASE_DEFENSE = "defBaseDefense"
+    const val DEF_BASE_HEALTH = "defBaseHealth"
+    const val DEF_ATTACK_VS_PLAYER = "defAttackVsPlayer"
+    const val DEF_DEFENSE_VS_PLAYER = "defDefenseVsPlayer"
+    const val DEF_HEALTH_VS_PLAYER = "defHealthVsPlayer"
     const val SOP_DEFENDER_ATTACK = "sopDefenderAttack"
     const val SOP_DEFENDER_DEFENSE = "sopDefenderDefense"
     const val SOP_DEFENDER_HEALTH = "sopDefenderHealth"
@@ -164,6 +170,12 @@ object ExtendedCombatKeys {
         HEALTH_VS_RANGED,
         HEALTH_VS_CAVALRY,
         HEALTH_VS_SIEGE,
+        DEF_BASE_ATTACK,
+        DEF_BASE_DEFENSE,
+        DEF_BASE_HEALTH,
+        DEF_ATTACK_VS_PLAYER,
+        DEF_DEFENSE_VS_PLAYER,
+        DEF_HEALTH_VS_PLAYER,
         SOP_DEFENDER_ATTACK,
         SOP_DEFENDER_DEFENSE,
         SOP_DEFENDER_HEALTH,
@@ -320,6 +332,12 @@ data class PlayerStatProfile(
     @get:Exclude val healthVsRanged: Double get() = ext(ExtendedCombatKeys.HEALTH_VS_RANGED)
     @get:Exclude val healthVsCavalry: Double get() = ext(ExtendedCombatKeys.HEALTH_VS_CAVALRY)
     @get:Exclude val healthVsSiege: Double get() = ext(ExtendedCombatKeys.HEALTH_VS_SIEGE)
+    @get:Exclude val defBaseAttack: Double get() = ext(ExtendedCombatKeys.DEF_BASE_ATTACK)
+    @get:Exclude val defBaseDefense: Double get() = ext(ExtendedCombatKeys.DEF_BASE_DEFENSE)
+    @get:Exclude val defBaseHealth: Double get() = ext(ExtendedCombatKeys.DEF_BASE_HEALTH)
+    @get:Exclude val defAttackVsPlayer: Double get() = ext(ExtendedCombatKeys.DEF_ATTACK_VS_PLAYER)
+    @get:Exclude val defDefenseVsPlayer: Double get() = ext(ExtendedCombatKeys.DEF_DEFENSE_VS_PLAYER)
+    @get:Exclude val defHealthVsPlayer: Double get() = ext(ExtendedCombatKeys.DEF_HEALTH_VS_PLAYER)
     @get:Exclude val sopDefenderAttack: Double get() = ext(ExtendedCombatKeys.SOP_DEFENDER_ATTACK)
     @get:Exclude val sopDefenderDefense: Double get() = ext(ExtendedCombatKeys.SOP_DEFENDER_DEFENSE)
     @get:Exclude val sopDefenderHealth: Double get() = ext(ExtendedCombatKeys.SOP_DEFENDER_HEALTH)
@@ -366,7 +384,42 @@ data class BattlePowerSummary(
     val rawTroopMarchPower: Long,
     val combatStatMultiplier: Double,
     val effectiveMarchPower: Long,
-    val defendingEffectivePower: Long
+    val defendingEffectivePower: Long,
+    // Section 1: Core Stat Multiplier (Per-Troop Effective & Total Army Stats)
+    val attackEffectiveAtkPerTroop: Double = 0.0,
+    val attackEffectiveDefPerTroop: Double = 0.0,
+    val attackEffectiveHpPerTroop: Double = 0.0,
+    val attackTotalArmyAttack: Double = 0.0,
+    val attackTotalArmyDefense: Double = 0.0,
+    val attackTotalArmyHealth: Double = 0.0,
+    val defenseEffectiveAtkPerTroop: Double = 0.0,
+    val defenseEffectiveDefPerTroop: Double = 0.0,
+    val defenseEffectiveHpPerTroop: Double = 0.0,
+    val defenseTotalArmyAttack: Double = 0.0,
+    val defenseTotalArmyDefense: Double = 0.0,
+    val defenseTotalArmyHealth: Double = 0.0,
+    // Section 4: Combat Resolution & Damage
+    val triangleMultiplier: Double = 1.0,
+    val attackRangeModifier: Double = 1.0,
+    val attackRawOutgoingDamage: Double = 0.0,
+    val attackDamageMitigationPercent: Double = 0.0,
+    val defenseRawOutgoingDamage: Double = 0.0,
+    val defenseDamageMitigationPercent: Double = 0.0
+)
+
+data class CombatRoundResolution(
+    val attackerName: String,
+    val defenderName: String,
+    val attackerRelation: CounterRelation,
+    val triangleMultiplier: Double,
+    val rangeModifier: Double,
+    val rawOutgoingDamage: Double,
+    val mitigatedDamageTaken: Double,
+    val defenseMitigationPercent: Double,
+    val defenderTroopsLostPerRound: Long,
+    val counterRawDamage: Double,
+    val attackerMitigatedDamageTaken: Double,
+    val attackerTroopsLostPerRound: Long
 )
 
 data class RallyParticipantCalculation(
@@ -459,6 +512,12 @@ data class ParsedStatDraft(
     val healthVsRanged: Double? = null,
     val healthVsCavalry: Double? = null,
     val healthVsSiege: Double? = null,
+    val defBaseAttack: Double? = null,
+    val defBaseDefense: Double? = null,
+    val defBaseHealth: Double? = null,
+    val defAttackVsPlayer: Double? = null,
+    val defDefenseVsPlayer: Double? = null,
+    val defHealthVsPlayer: Double? = null,
     val sopDefenderAttack: Double? = null,
     val sopDefenderDefense: Double? = null,
     val sopDefenderHealth: Double? = null,

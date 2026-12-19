@@ -1,6 +1,7 @@
 package com.example.domain
 
 import com.example.model.BattlePowerSummary
+import com.example.model.CombatRoundResolution
 import com.example.model.CounterRelation
 import com.example.model.EnemyTroopTarget
 import com.example.model.MainTroop
@@ -11,19 +12,35 @@ import com.example.model.RallySquadSummary
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
+import kotlin.math.sqrt
 
 /**
  * Authentic Game of Thrones: Conquest battle calculation engine.
  *
- * Implements the game's core rules:
- * 1. March Size = (Base March Size + Context-Specific Flat Bonus) * (1 + Max March % / 100)
- * 2. Offensive Marching Stats = Base % + vs. Player % + While Marching vs. Player % (+ Counter %)
- * 3. Defensive Keep / SoP Holding Stats = Base % + vs. Player % (+ Counter %), excluding While Marching.
- * 4. Raw Troop March Power = Effective March Size * Tier Base Power (T8=22, T9=26, T10=30, T11=36, T12=44).
- * 5. Effective Combat March Power = Raw Troop March Power * Stat-Adjusted Multiplier (weighting Attack/Def/Health).
- * 6. Rally / Reinforcement Capacity is strictly bottlenecked by the chosen Leader's Great Hall / Rookery cap.
+ * 1. CORE STAT MULTIPLIER (Official Formula):
+ *    - Effective Stat per Troop = Base Stat * (1 + (Total Boost % / 100))
+ *    - Total Army Stat = Effective Stat per Troop * Troop Count
+ *
+ * 2. ATTACKING STAT STACKING (Area 2 Attack submissions ONLY):
+ *    - Total Attack/Defense/Health Boost % = Base + vs. Player + Marcher + SoP Attack + Rally + Strategic Terrain + Counters
+ *
+ * 3. DEFENDING STAT STACKING (Area 3 Defense submissions ONLY):
+ *    - Total Attack/Defense/Health Boost % = Defense Base + Defense vs. Player + SoP Hold + Defender + SoP Defend (+ Enemy Reductions)
+ *
+ * 4. COMBAT RESOLUTION & DAMAGE (Community Model):
+ *    - Raw Outgoing Damage = Total Attack * Triangle Multiplier * Range Modifier
+ *    - Mitigated Damage Taken = Raw Incoming Damage * (100 / (100 + Effective Defense))
+ *    - Troops Lost per Round = Mitigated Damage Taken / Effective Health per Troop
+ *    - Combat Triangle: Strong (Inf > Cav, Cav > Rng, Rng > Inf) = 1.375x (1.25x–1.50x),
+ *      Neutral = 1.00x, Weak (Inf < Rng, Cav < Inf, Rng < Cav) = 0.625x (0.50x–0.75x).
  */
 object GotBattleEngine {
+
+    data class TroopBaseStats(
+        val attack: Double,
+        val defense: Double,
+        val health: Double
+    )
 
     fun tierBasePower(tier: Int): Int = when (tier.coerceIn(1, 15)) {
         1 -> 2
@@ -41,6 +58,27 @@ object GotBattleEngine {
         13 -> 54
         14 -> 66
         else -> 80
+    }
+
+    fun baseStatsFor(troop: MainTroop, tier: Int): TroopBaseStats {
+        val base = tierBasePower(tier).toDouble()
+        return when (troop) {
+            MainTroop.INFANTRY -> TroopBaseStats(
+                attack = base * 0.95,
+                defense = base * 1.10,
+                health = base * 1.05
+            )
+            MainTroop.RANGED -> TroopBaseStats(
+                attack = base * 1.15,
+                defense = base * 0.90,
+                health = base * 0.95
+            )
+            MainTroop.CAVALRY -> TroopBaseStats(
+                attack = base * 1.05,
+                defense = base * 0.95,
+                health = base * 1.00
+            )
+        }
     }
 
     fun counterRelation(playerTroop: MainTroop, enemyTarget: EnemyTroopTarget): CounterRelation {
@@ -62,6 +100,26 @@ object GotBattleEngine {
                 MainTroop.CAVALRY -> CounterRelation.NEUTRAL
             }
         }
+    }
+
+    fun triangleMultiplier(playerTroop: MainTroop, enemyTarget: EnemyTroopTarget): Double {
+        return when (counterRelation(playerTroop, enemyTarget)) {
+            CounterRelation.STRONG -> 1.375  // Midpoint of 1.25x to 1.50x
+            CounterRelation.NEUTRAL -> 1.00  // Neutral same troop type
+            CounterRelation.WEAK -> 0.625    // Midpoint of 0.50x to 0.75x
+        }
+    }
+
+    fun attackRangeModifier(troop: MainTroop): Double = when (troop) {
+        MainTroop.RANGED -> 1.10
+        MainTroop.CAVALRY -> 1.05
+        MainTroop.INFANTRY -> 1.00
+    }
+
+    fun enemyTargetFromTroop(troop: MainTroop): EnemyTroopTarget = when (troop) {
+        MainTroop.INFANTRY -> EnemyTroopTarget.INFANTRY
+        MainTroop.RANGED -> EnemyTroopTarget.RANGED
+        MainTroop.CAVALRY -> EnemyTroopTarget.CAVALRY
     }
 
     fun calculate(
@@ -118,68 +176,125 @@ object GotBattleEngine {
             EnemyTroopTarget.SIEGE -> profile.healthVsSiege
         }
 
-        // Offensive marching stats stack Base + vs. Player + While Marching vs. Player + Marching/Attack SoP + Rally (+ Counter)
-        val sopOffensiveAtk = max(profile.attackVsPlayerAtSop, profile.marchingAttackVsPlayerAtSop)
+        // =========================================================================
+        // 2. ATTACKING STAT STACKING (Area 2 Attack submissions ONLY)
+        // =========================================================================
         val stackedMarchingAttack =
-            profile.troopAttack + profile.troopAttackVsPlayer + profile.marchingAttackVsPlayer +
-                sopOffensiveAtk + profile.rallyAttack + counterAttackBonus
+            profile.troopAttack +
+                profile.troopAttackVsPlayer +
+                profile.marchingAttackVsPlayer +
+                profile.attackVsPlayerAtSop +
+                profile.marchingAttackVsPlayerAtSop +
+                profile.rallyAttack +
+                profile.attackVsStrategicTerrain +
+                counterAttackBonus
+
         val stackedMarchingDefense =
-            profile.troopDefense + profile.troopDefenseVsPlayer + profile.marchingDefenseVsPlayer +
-                profile.marchingDefenseVsPlayerAtSop + profile.rallyDefense + counterDefenseBonus
+            profile.troopDefense +
+                profile.troopDefenseVsPlayer +
+                profile.marchingDefenseVsPlayer +
+                profile.marchingDefenseVsPlayerAtSop +
+                profile.rallyDefense +
+                profile.defenseVsStrategicTerrain +
+                counterDefenseBonus
+
         val stackedMarchingHealth =
-            profile.troopHealth + profile.troopHealthVsPlayer + profile.marchingHealthVsPlayer +
-                profile.marchingHealthVsPlayerAtSop + profile.rallyHealth + counterHealthBonus
+            profile.troopHealth +
+                profile.troopHealthVsPlayer +
+                profile.marchingHealthVsPlayer +
+                profile.marchingHealthVsPlayerAtSop +
+                profile.rallyHealth +
+                profile.healthVsStrategicTerrain +
+                counterHealthBonus
 
-        // Defensive / SoP holding stats stack Base + vs. Player + vs. Player at SoP + Keep Defender + SoP Defender (+ Counter)
-        // Strictly excludes While Marching stats.
+        // =========================================================================
+        // 3. DEFENDING STAT STACKING (Area 3 Defense submissions ONLY)
+        // =========================================================================
         val stackedDefendingAttack =
-            profile.troopAttack + profile.troopAttackVsPlayer + profile.defenderAttack +
-                profile.sopDefenderAttack + counterAttackBonus
+            profile.defBaseAttack +
+                profile.defAttackVsPlayer +
+                profile.defenderAttack +
+                profile.sopDefenderAttack
+
         val stackedDefendingDefense =
-            profile.troopDefense + profile.troopDefenseVsPlayer + profile.defenseVsPlayerAtSop +
-                profile.defenderDefense + profile.sopDefenderDefense + counterDefenseBonus
+            profile.defBaseDefense +
+                profile.defDefenseVsPlayer +
+                profile.defenseVsPlayerAtSop +
+                profile.defenderDefense +
+                profile.sopDefenderDefense
+
         val stackedDefendingHealth =
-            profile.troopHealth + profile.troopHealthVsPlayer + profile.healthVsPlayerAtSop +
-                profile.defenderHealth + profile.sopDefenderHealth + counterHealthBonus
+            profile.defBaseHealth +
+                profile.defHealthVsPlayer +
+                profile.healthVsPlayerAtSop +
+                profile.defenderHealth +
+                profile.sopDefenderHealth
 
-        // PvP enemy debuffs / reductions strengthen effective combat exchange on both offense & defense
-        val debuffBonusMultiplier =
-            (profile.enemyAttackReduction / 100.0) * 0.25 +
-                (profile.enemyDefenseReduction / 100.0) * 0.20 +
-                (profile.enemyHealthReduction / 100.0) * 0.20
-
+        // =========================================================================
+        // 1. CORE STAT MULTIPLIER (Official Formula)
+        // Effective Stat per Troop = Base Stat * (1 + (Total Boost % / 100))
+        // Total Army Stat = Effective Stat per Troop * Troop Count
+        // =========================================================================
+        val troop = profile.troopEnum()
         val basePower = tierBasePower(profile.troopTier)
+        val baseStats = baseStatsFor(troop, profile.troopTier)
         val rawTroopMarchPower = effectivePvpMarchSize * basePower.toLong()
 
-        // Weighted offensive multiplier: Attack carries primary lethality weight (45%),
-        // Defense & Health sustain the march (27.5% each), plus enemy PvP debuffs
-        val offensiveMultiplier = 1.0 +
-            (stackedMarchingAttack / 100.0) * 0.45 +
-            (stackedMarchingDefense / 100.0) * 0.275 +
-            (stackedMarchingHealth / 100.0) * 0.275 +
-            debuffBonusMultiplier
+        val atkEffAtkPerTroop = baseStats.attack * (1.0 + stackedMarchingAttack / 100.0)
+        val atkEffDefPerTroop = baseStats.defense * (1.0 + stackedMarchingDefense / 100.0)
+        val atkEffHpPerTroop = baseStats.health * (1.0 + stackedMarchingHealth / 100.0)
 
-        val counterTriangleFactor = when (counterRelation(profile.troopEnum(), enemyTarget)) {
-            CounterRelation.STRONG -> 1.15
-            CounterRelation.NEUTRAL -> 1.0
-            CounterRelation.WEAK -> 0.85
-        }
+        val atkTroopCount = effectivePvpMarchSize.toDouble()
+        val atkTotalArmyAttack = atkEffAtkPerTroop * atkTroopCount
+        val atkTotalArmyDefense = atkEffDefPerTroop * atkTroopCount
+        val atkTotalArmyHealth = atkEffHpPerTroop * atkTroopCount
 
+        val defEffAtkPerTroop = baseStats.attack * (1.0 + stackedDefendingAttack / 100.0)
+        val defEffDefPerTroop = baseStats.defense * (1.0 + stackedDefendingDefense / 100.0)
+        val defEffHpPerTroop = baseStats.health * (1.0 + stackedDefendingHealth / 100.0)
+
+        val defTroopCount = effectiveSopReinforceSize.toDouble()
+        val defTotalArmyAttack = defEffAtkPerTroop * defTroopCount
+        val defTotalArmyDefense = defEffDefPerTroop * defTroopCount
+        val defTotalArmyHealth = defEffHpPerTroop * defTroopCount
+
+        // =========================================================================
+        // 4. COMBAT RESOLUTION & DAMAGE (Community Model)
+        // Raw Outgoing Damage = Total Attack * Triangle Multiplier * Range Modifier
+        // Mitigated Damage Taken = Raw Incoming Damage * (100 / (100 + Effective Defense))
+        // Troops Lost per Round = Mitigated Damage Taken / Effective Health per Troop
+        // =========================================================================
+        val triMult = triangleMultiplier(troop, enemyTarget)
+        val rangeMod = attackRangeModifier(troop)
+
+        // Attack (Area 2 ONLY)
+        val attackRawOutgoingDamage = atkTotalArmyAttack * triMult * rangeMod
+        val attackDamageTakenRatio = 100.0 / (100.0 + atkEffDefPerTroop)
+        val attackDamageMitigationPct = (1.0 - attackDamageTakenRatio) * 100.0
+        val attackEffectiveSurvivability = atkTotalArmyHealth / attackDamageTakenRatio
         val effectiveMarchPower =
-            (rawTroopMarchPower.toDouble() * offensiveMultiplier * counterTriangleFactor).roundToLong()
-                .coerceAtLeast(0L)
+            if (atkTroopCount <= 0.0) 0L
+            else sqrt(attackRawOutgoingDamage * attackEffectiveSurvivability).roundToLong().coerceAtLeast(0L)
 
-        // Defensive multiplier prioritizes Defense (40%) and Health (40%) over Attack (20%), plus enemy PvP debuffs
-        val defensiveMultiplier = 1.0 +
-            (stackedDefendingAttack / 100.0) * 0.20 +
-            (stackedDefendingDefense / 100.0) * 0.40 +
-            (stackedDefendingHealth / 100.0) * 0.40 +
-            debuffBonusMultiplier
-
-        val defendingRawPower = effectiveSopReinforceSize * basePower.toLong()
+        // Defense (Area 3 ONLY — includes Area 3 Enemy Combat Reductions in defense mitigation/resolution)
+        val defenseRawOutgoingDamage = defTotalArmyAttack * triMult
+        val effectiveDefenseForMitigation = defEffDefPerTroop + profile.enemyAttackReduction
+        val defenseDamageTakenRatio = 100.0 / (100.0 + effectiveDefenseForMitigation)
+        val defenseDamageMitigationPct = (1.0 - defenseDamageTakenRatio) * 100.0
+        val defenseEffectiveSurvivability = defTotalArmyHealth / defenseDamageTakenRatio
+        val defenderDebuffCounterFactor =
+            1.0 + (profile.enemyDefenseReduction + profile.enemyHealthReduction) / 200.0
         val defendingEffectivePower =
-            (defendingRawPower.toDouble() * defensiveMultiplier * counterTriangleFactor).roundToLong()
+            if (defTroopCount <= 0.0) 0L
+            else sqrt((defenseRawOutgoingDamage * defenderDebuffCounterFactor) * defenseEffectiveSurvivability)
+                .roundToLong()
                 .coerceAtLeast(0L)
+
+        val combatStatMultiplier = if (rawTroopMarchPower > 0L) {
+            effectiveMarchPower.toDouble() / rawTroopMarchPower.toDouble()
+        } else {
+            (1.0 + stackedMarchingAttack / 100.0) * triMult * rangeMod
+        }
 
         return BattlePowerSummary(
             effectivePvpMarchSize = effectivePvpMarchSize,
@@ -195,9 +310,82 @@ object GotBattleEngine {
             stackedDefendingHealth = stackedDefendingHealth,
             tierBasePower = basePower,
             rawTroopMarchPower = rawTroopMarchPower,
-            combatStatMultiplier = offensiveMultiplier * counterTriangleFactor,
+            combatStatMultiplier = combatStatMultiplier,
             effectiveMarchPower = effectiveMarchPower,
-            defendingEffectivePower = defendingEffectivePower
+            defendingEffectivePower = defendingEffectivePower,
+            attackEffectiveAtkPerTroop = atkEffAtkPerTroop,
+            attackEffectiveDefPerTroop = atkEffDefPerTroop,
+            attackEffectiveHpPerTroop = atkEffHpPerTroop,
+            attackTotalArmyAttack = atkTotalArmyAttack,
+            attackTotalArmyDefense = atkTotalArmyDefense,
+            attackTotalArmyHealth = atkTotalArmyHealth,
+            defenseEffectiveAtkPerTroop = defEffAtkPerTroop,
+            defenseEffectiveDefPerTroop = defEffDefPerTroop,
+            defenseEffectiveHpPerTroop = defEffHpPerTroop,
+            defenseTotalArmyAttack = defTotalArmyAttack,
+            defenseTotalArmyDefense = defTotalArmyDefense,
+            defenseTotalArmyHealth = defTotalArmyHealth,
+            triangleMultiplier = triMult,
+            attackRangeModifier = rangeMod,
+            attackRawOutgoingDamage = attackRawOutgoingDamage,
+            attackDamageMitigationPercent = attackDamageMitigationPct,
+            defenseRawOutgoingDamage = defenseRawOutgoingDamage,
+            defenseDamageMitigationPercent = defenseDamageMitigationPct
+        )
+    }
+
+    /**
+     * Exact Section 4 head-to-head round combat resolution:
+     * - Attacker uses ONLY Area 2 Attack stats vs Defender's troop type.
+     * - Defender uses ONLY Area 3 Defense stats (+ Enemy Reductions) vs Attacker's troop type.
+     */
+    fun simulateCombatRound(
+        attacker: PlayerStatProfile,
+        defender: PlayerStatProfile
+    ): CombatRoundResolution {
+        val defenderTarget = enemyTargetFromTroop(defender.troopEnum())
+        val attackerTarget = enemyTargetFromTroop(attacker.troopEnum())
+
+        val atkSummary = calculate(attacker, defenderTarget)
+        val defSummary = calculate(defender, attackerTarget)
+
+        val atkRelation = counterRelation(attacker.troopEnum(), defenderTarget)
+
+        // Attacker -> Defender
+        // Enemy Attack Reduction from Area 3 reduces incoming attacker damage proportionally
+        val atkReductionFactor = 100.0 / (100.0 + defender.enemyAttackReduction.coerceAtLeast(0.0))
+        val rawOutgoing = atkSummary.attackRawOutgoingDamage * atkReductionFactor
+        val defMitigationFactor = 100.0 / (100.0 + defSummary.defenseEffectiveDefPerTroop)
+        val mitigatedTakenByDefender = rawOutgoing * defMitigationFactor
+        val defenderLosses = if (defSummary.defenseEffectiveHpPerTroop > 0.0) {
+            (mitigatedTakenByDefender / defSummary.defenseEffectiveHpPerTroop).roundToLong().coerceAtLeast(0L)
+        } else 0L
+
+        // Defender Counter -> Attacker
+        val counterRaw = defSummary.defenseRawOutgoingDamage
+        val atkEffectiveDefReduced =
+            (atkSummary.attackEffectiveDefPerTroop * (100.0 / (100.0 + defender.enemyDefenseReduction.coerceAtLeast(0.0))))
+        val atkEffectiveHpReduced =
+            (atkSummary.attackEffectiveHpPerTroop * (100.0 / (100.0 + defender.enemyHealthReduction.coerceAtLeast(0.0))))
+        val atkMitigationFactor = 100.0 / (100.0 + atkEffectiveDefReduced)
+        val mitigatedTakenByAttacker = counterRaw * atkMitigationFactor
+        val attackerLosses = if (atkEffectiveHpReduced > 0.0) {
+            (mitigatedTakenByAttacker / atkEffectiveHpReduced).roundToLong().coerceAtLeast(0L)
+        } else 0L
+
+        return CombatRoundResolution(
+            attackerName = attacker.playerName,
+            defenderName = defender.playerName,
+            attackerRelation = atkRelation,
+            triangleMultiplier = atkSummary.triangleMultiplier,
+            rangeModifier = atkSummary.attackRangeModifier,
+            rawOutgoingDamage = rawOutgoing,
+            mitigatedDamageTaken = mitigatedTakenByDefender,
+            defenseMitigationPercent = (1.0 - defMitigationFactor) * 100.0,
+            defenderTroopsLostPerRound = defenderLosses,
+            counterRawDamage = counterRaw,
+            attackerMitigatedDamageTaken = mitigatedTakenByAttacker,
+            attackerTroopsLostPerRound = attackerLosses
         )
     }
 
@@ -340,7 +528,7 @@ object GotBattleEngine {
             }
 
             if (missionMode == MissionMode.SOP_DEFENSE) {
-                append("Using Base + vs. Player Defense & Health (While Marching stats excluded).")
+                append("Using Area 3 Defense submissions exclusively (Base Defense, vs. Player, SoP, Defender & Debuffs).")
             } else if (enemyTarget != EnemyTroopTarget.NONE && enemyTarget != EnemyTroopTarget.SIEGE) {
                 val strongCount = participantCalcs.count { it.counterAdvantage == CounterRelation.STRONG }
                 val weakCount = participantCalcs.count { it.counterAdvantage == CounterRelation.WEAK }
