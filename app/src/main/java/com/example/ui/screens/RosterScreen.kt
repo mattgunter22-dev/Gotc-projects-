@@ -566,7 +566,7 @@ private fun TeamPrivacyAndCodesDialog(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Strictly private to ${team.name}. Other teams using WarLedger with their own T1 / Leader Codes cannot see your roster, stats, or rally plans.",
+                            text = "Strictly private to ${team.name}. Other teams using Stat War Planning with their own T1 / Leader Codes cannot see your roster, stats, or rally plans.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )

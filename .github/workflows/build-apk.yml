@@ -1,4 +1,4 @@
-name: Build WarLedger APK
+name: Build Stat War Planning APK
 
 on:
   push:
@@ -73,19 +73,19 @@ jobs:
           fi
           chmod +x gradlew
 
-      - name: Assemble WarLedger APK
+      - name: Assemble Stat War Planning APK
         run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Prepare WarLedger.apk
+      - name: Prepare StatWarPlanning.apk
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/WarLedger.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/StatWarPlanning.apk
 
       - name: Upload APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WarLedger-APK
-          path: dist/WarLedger.apk
+          name: Stat-War-Planning-APK
+          path: dist/StatWarPlanning.apk
           retention-days: 30
 
       - name: Publish direct-download APK to GitHub Releases
@@ -93,9 +93,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest dist/WarLedger.apk --clobber
+            gh release upload latest dist/StatWarPlanning.apk --clobber
           else
-            gh release create latest dist/WarLedger.apk \
-              --title "WarLedger Latest APK" \
-              --notes "Latest direct-install Android APK for WarLedger. Tap WarLedger.apk under Assets to download and install."
+            gh release create latest dist/StatWarPlanning.apk \
+              --title "Stat War Planning Latest APK" \
+              --notes "Latest direct-install Android APK for Stat War Planning. Tap StatWarPlanning.apk under Assets to download and install."
           fi

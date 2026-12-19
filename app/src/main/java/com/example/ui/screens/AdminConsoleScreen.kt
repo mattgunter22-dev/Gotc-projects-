@@ -233,7 +233,7 @@ fun AdminConsoleScreen(
                             onClick = {
                                 val u = newUsername
                                 val p = newPassword
-                                clipboard.setText(AnnotatedString("WarLedger Login\nUsername: $u\nPassword: $p"))
+                                clipboard.setText(AnnotatedString("Stat War Planning Login\nUsername: $u\nPassword: $p"))
                                 onCreateMainAccount(u, p, newLabel, newNote)
                                 newUsername = ""
                                 newPassword = ""
@@ -370,7 +370,7 @@ fun AdminConsoleScreen(
                 Button(
                     onClick = {
                         val pw = resetPasswordText
-                        clipboard.setText(AnnotatedString("WarLedger Reset\nUsername: ${target.username}\nNew Password: $pw"))
+                        clipboard.setText(AnnotatedString("Stat War Planning Reset\nUsername: ${target.username}\nNew Password: $pw"))
                         onResetPassword(target, pw, resetUnbind)
                         resetTarget = null
                     },

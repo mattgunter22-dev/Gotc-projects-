@@ -379,7 +379,7 @@ fun ActivityCheckScreen(
             onDismissRequest = { pendingDeleteCheck = null },
             title = { Text("Delete Activity Check?") },
             text = {
-                Text("Remove \"${toDelete.title}\" from WarLedger? The original Discord message will remain in your channel.")
+                Text("Remove \"${toDelete.title}\" from Stat War Planning? The original Discord message will remain in your channel.")
             },
             confirmButton = {
                 TextButton(

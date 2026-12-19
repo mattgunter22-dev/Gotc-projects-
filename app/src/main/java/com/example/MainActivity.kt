@@ -329,10 +329,10 @@ private fun WarLedgerAuthenticatedShell(
     }
 
     val topTitle = when {
-        gateState !is AccessGateState.Active -> "WarLedger"
+        gateState !is AccessGateState.Active -> "Stat War Planning"
         showAdminConsole -> "Admin Console"
-        activeTeam != null -> activeTeam?.name ?: "WarLedger"
-        else -> "WarLedger"
+        activeTeam != null -> activeTeam?.name ?: "Stat War Planning"
+        else -> "Stat War Planning"
     }
 
     val density = LocalDensity.current

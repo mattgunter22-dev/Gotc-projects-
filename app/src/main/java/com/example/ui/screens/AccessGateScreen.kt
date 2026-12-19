@@ -153,7 +153,7 @@ private fun AccessLockedView(
                 )
                 Text(
                     text = if (isRevoked) {
-                        "Contact your WarLedger Admin to be issued a new access account."
+                        "Contact your Stat War Planning Admin to be issued a new access account."
                     } else {
                         "Your data is safely preserved. Access will unlock automatically once the Admin reinstates the Main Account."
                     },
@@ -234,7 +234,7 @@ private fun UnlockFormView(
                             modifier = Modifier.size(28.dp)
                         )
                         Text(
-                            text = "Unlock WarLedger",
+                            text = "Unlock Stat War Planning",
                             style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onBackground,
                             fontWeight = FontWeight.Bold
