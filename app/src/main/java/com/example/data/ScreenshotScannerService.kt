@@ -92,9 +92,9 @@ class ScreenshotScannerService {
             "marchingHealthVsPlayer" to Schema.double(description = "Main troop Health While Marching vs. Player %", nullable = true),
             "defenseVsPlayerAtSop" to Schema.double(description = "Main troop Defense vs. Player at Seat of Power (SoP) %", nullable = true),
             "healthVsPlayerAtSop" to Schema.double(description = "Main troop Health vs. Player at Seat of Power (SoP) %", nullable = true),
-            "defenderAttack" to Schema.double(description = "Keep / Wall Defender Attack %", nullable = true),
-            "defenderDefense" to Schema.double(description = "Keep / Wall Defender Defense %", nullable = true),
-            "defenderHealth" to Schema.double(description = "Keep / Wall Defender Health %", nullable = true),
+            "defenderAttack" to Schema.double(description = "Exact GoT:C row 'Defender Attack' % (gold shield+sword icon, e.g. '+23.78%' -> 23.78). Do NOT put in troopAttack or sopDefenderAttack.", nullable = true),
+            "defenderDefense" to Schema.double(description = "Exact GoT:C row 'Defender Defense' % (gold shield+blue shield icon, e.g. '+88.584%' -> 88.584). Do NOT put in troopDefense or sopDefenderDefense.", nullable = true),
+            "defenderHealth" to Schema.double(description = "Exact GoT:C row 'Defender Health' % (gold shield+red heart icon, e.g. '+117.208%' -> 117.208). Do NOT put in troopHealth or sopDefenderHealth.", nullable = true),
             "attackVsPlayerAtSop" to Schema.double(description = "Main troop Attack vs. Player at Seat of Power (SoP) %", nullable = true),
             "marchingAttackVsPlayerAtSop" to Schema.double(description = "Main troop Attack While Marching vs. Player at Seat of Power (SoP) %", nullable = true),
             "marchingDefenseVsPlayerAtSop" to Schema.double(description = "Main troop Defense While Marching vs. Player at Seat of Power (SoP) %", nullable = true),
@@ -230,16 +230,21 @@ class ScreenshotScannerService {
                    - attackVsInfantry, attackVsRanged, attackVsCavalry, attackVsSiege
                    - defenseVsInfantry, defenseVsRanged, defenseVsCavalry, defenseVsSiege
                    - healthVsInfantry, healthVsRanged, healthVsCavalry, healthVsSiege
-                STRICTLY IGNORE ALL Creature Combat stats ("vs. Creatures"). Leave Capacity & Defender-only fields null.
+                8. If rows labeled 'Defender Attack', 'Defender Defense', or 'Defender Health' are visible in the screenshot, ALWAYS map them to defenderAttack, defenderDefense, defenderHealth (never into troopAttack/troopDefense/troopHealth).
+                STRICTLY IGNORE ALL Creature Combat stats ("vs. Creatures"). Leave Capacity fields null.
             """.trimIndent()
 
             StatScreenshotArea.DEFENSE -> """
                 FOCUS AREA: DEFENSE, HOLDING SoP, DEFENDER & ENEMY DEBUFF STATS — ATTACK %, DEFENSE % & HEALTH % (3 screenshots for ${preferredTroop.displayName}).
                 Extract ALL defending/holding/debuff GoT:C PvP & SoP combat stats (and player banner if visible):
-                1. Base & vs. Player Defense/Health (if shown): troopDefense, troopHealth, troopDefenseVsPlayer, troopHealthVsPlayer
+                1. Defender Stats (exact GoT:C row labels — gold shield icons, often shown as a cropped 3-row strip):
+                   - 'Defender Attack' -> defenderAttack (e.g., '+23.78%' -> 23.78)
+                   - 'Defender Defense' -> defenderDefense (e.g., '+88.584%' -> 88.584)
+                   - 'Defender Health' -> defenderHealth (e.g., '+117.208%' -> 117.208)
+                   CRITICAL: NEVER put 'Defender Attack/Defense/Health' into troopAttack/troopDefense/troopHealth or sopDefender*. Only use sopDefender* when the label explicitly mentions Seat of Power / SoP.
                 2. vs. Player at Seat of Power (SoP): defenseVsPlayerAtSop, healthVsPlayerAtSop
-                3. Keep / Wall Defender Stats: defenderAttack, defenderDefense, defenderHealth
-                4. Defending / Reinforcing Seat of Power: sopDefenderAttack, sopDefenderDefense, sopDefenderHealth
+                3. Defending / Reinforcing Seat of Power: sopDefenderAttack, sopDefenderDefense, sopDefenderHealth
+                4. Base & vs. Player Defense/Health (if shown): troopDefense, troopHealth, troopDefenseVsPlayer, troopHealthVsPlayer
                 5. Enemy Combat Debuffs / Reductions vs. Player: enemyAttackReduction, enemyDefenseReduction, enemyHealthReduction
                 STRICTLY IGNORE ALL Creature Combat stats ("vs. Creatures"). Leave Capacity fields null.
             """.trimIndent()
@@ -251,11 +256,12 @@ class ScreenshotScannerService {
                 You are extracting player battle statistics from Game of Thrones: Conquest screenshots.
                 $areaInstruction
                 Rules:
+                - Screenshots may be full screens OR tightly cropped 1–5 row stat strips with no player header or troop banner (for example, just 'Defender Attack', 'Defender Defense', 'Defender Health'). Read every visible stat row cleanly even when cropped.
                 - Screenshots may be in ANY game language worldwide (English, Spanish, Portuguese, French, German, Italian, Russian, Turkish, Arabic, Japanese, Korean, Chinese, etc.). Recognize localized stat labels accurately and map them to the corresponding English JSON schema fields.
-                - Strip '+' signs, commas, spaces, and '%' signs so numbers are clean integers or decimals (handle both '.' and ',' decimal formats, e.g., '+132.358' or '+132,358' -> 132358, '+4070,48%' -> 4070.48).
+                - Strip '+' signs, commas, spaces, and '%' signs while preserving all decimal digits (e.g., '+23.78%' -> 23.78, '+88.584%' -> 88.584, '+117.208%' -> 117.208, '+132,358' -> 132358, '+4070,48%' -> 4070.48).
                 - Keep exact Unicode characters in playerName if visible in the banner.
                 - Omit or set null for any field not clearly visible in the screenshots; NEVER guess or invent numbers.
-                - Set detectedTroop if combat stats clearly indicate Infantry, Ranged, or Cavalry in any language; otherwise UNKNOWN.
+                - Set detectedTroop if combat stats clearly indicate Infantry, Ranged, or Cavalry in any language; if only generic/Defender rows appear, set detectedTroop to UNKNOWN.
                 """.trimIndent()
             )
             bitmaps.forEach { bitmap ->

@@ -286,16 +286,16 @@ object TextStatParser {
                     count++
                 }
 
-                // Keep / Wall Defender Attack / Defense / Health
-                lower.contains("defender") && lower.contains("attack") -> {
+                // Defender Attack / Defense / Health (exact GoT:C labels & shorthand)
+                lower.contains("defender") && (lower.contains("attack") || Regex("""\batk\b""").containsMatchIn(lower)) -> {
                     defenderAttack = numVal
                     count++
                 }
-                lower.contains("defender") && lower.contains("defense") -> {
+                lower.contains("defender") && (lower.contains("defense") || Regex("""\bdef\b""").containsMatchIn(lower)) -> {
                     defenderDefense = numVal
                     count++
                 }
-                lower.contains("defender") && lower.contains("health") -> {
+                lower.contains("defender") && (lower.contains("health") || Regex("""\bhp\b""").containsMatchIn(lower)) -> {
                     defenderHealth = numVal
                     count++
                 }

@@ -929,14 +929,14 @@ fun SubmitStatsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Text(
-                        text = "Keep / Wall Defender Stats (%)",
+                        text = "Defender Stats (Defender Attack / Defense / Health %)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "Defender Atk %",
+                            label = "Defender Attack",
                             value = formState.defenderAttack,
                             onValueChange = { v -> onUpdateForm { it.copy(defenderAttack = v) } },
                             isDecimal = true,
@@ -945,7 +945,7 @@ fun SubmitStatsScreen(
                                 .testTag("defender_attack_input")
                         )
                         NumericField(
-                            label = "Defender Def %",
+                            label = "Defender Defense",
                             value = formState.defenderDefense,
                             onValueChange = { v -> onUpdateForm { it.copy(defenderDefense = v) } },
                             isDecimal = true,
@@ -954,7 +954,7 @@ fun SubmitStatsScreen(
                                 .testTag("defender_defense_input")
                         )
                         NumericField(
-                            label = "Defender HP %",
+                            label = "Defender Health",
                             value = formState.defenderHealth,
                             onValueChange = { v -> onUpdateForm { it.copy(defenderHealth = v) } },
                             isDecimal = true,

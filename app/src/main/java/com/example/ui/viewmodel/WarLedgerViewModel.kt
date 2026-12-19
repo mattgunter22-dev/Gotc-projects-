@@ -383,7 +383,7 @@ data class StatFormState(
         private fun nonZeroDouble(v: Double): String = if (v > 0.0) fmtDecimal(v) else ""
         private fun fmtDecimal(v: Double): String =
             if (v == v.toLong().toDouble()) v.toLong().toString()
-            else "%.3f".format(v).trimEnd('0').trimEnd('.')
+            else String.format(java.util.Locale.US, "%.3f", v).trimEnd('0').trimEnd('.')
 
         private fun parseInt(s: String, fallback: Int): Int =
             s.replace(",", "").replace("+", "").trim().toIntOrNull() ?: fallback
