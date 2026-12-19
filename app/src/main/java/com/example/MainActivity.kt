@@ -271,6 +271,7 @@ private fun WarLedgerAuthenticatedShell(
     val teamBotConfig by viewModel.teamBotConfig.collectAsStateWithLifecycle()
     val savedDiscordChannelId by viewModel.savedDiscordChannelId.collectAsStateWithLifecycle()
     val verifiedDiscordChannelName by viewModel.verifiedDiscordChannelName.collectAsStateWithLifecycle()
+    val discordErrorMessage by viewModel.discordErrorMessage.collectAsStateWithLifecycle()
     val isVerifyingDiscord by viewModel.isVerifyingDiscord.collectAsStateWithLifecycle()
     val isSyncingActivityCheckId by viewModel.isSyncingActivityCheckId.collectAsStateWithLifecycle()
     val isTranslating by viewModel.isTranslating.collectAsStateWithLifecycle()
@@ -651,12 +652,15 @@ private fun WarLedgerAuthenticatedShell(
                                                 activityChecksState = activityChecksState,
                                                 teamBotConfig = teamBotConfig,
                                                 isBotConfigured = viewModel.isDiscordBotConfigured,
+                                                discordTokenIssue = viewModel.discordBotTokenIssue,
                                                 savedChannelId = savedDiscordChannelId,
                                                 verifiedChannelName = verifiedDiscordChannelName,
+                                                discordErrorMessage = discordErrorMessage,
                                                 isVerifyingChannel = isVerifyingDiscord,
                                                 isSaving = isSaving,
                                                 isTranslating = isTranslating,
                                                 syncingCheckId = isSyncingActivityCheckId,
+                                                onDismissDiscordError = viewModel::clearDiscordError,
                                                 onVerifyChannel = viewModel::verifyDiscordChannel,
                                                 onTranslatePost = { title, post, slots, targetLang, bilingual, onResult ->
                                                     viewModel.translateDiscordPostDraft(

@@ -433,7 +433,8 @@ class WarLedgerViewModel(
 ) : ViewModel() {
 
     val isAdmin: Boolean = WarLedgerRepository.isAdminUser(currentUserEmail)
-    val isDiscordBotConfigured: Boolean = discordBot.isBotTokenConfigured()
+    val discordBotTokenIssue: String? = discordBot.tokenConfigIssue()
+    val isDiscordBotConfigured: Boolean = discordBotTokenIssue == null
 
     // Live access gate (enforces Admin-issued credentials & cascading Main Account suspend/revoke)
     val accessGateState: StateFlow<AccessGateState> = if (isAdmin) {
@@ -707,11 +708,18 @@ class WarLedgerViewModel(
     private val _verifiedDiscordChannelName = MutableStateFlow<String?>(null)
     val verifiedDiscordChannelName: StateFlow<String?> = _verifiedDiscordChannelName.asStateFlow()
 
+    private val _discordErrorMessage = MutableStateFlow<String?>(null)
+    val discordErrorMessage: StateFlow<String?> = _discordErrorMessage.asStateFlow()
+
     private val _isVerifyingDiscord = MutableStateFlow(false)
     val isVerifyingDiscord: StateFlow<Boolean> = _isVerifyingDiscord.asStateFlow()
 
     private val _isSyncingActivityCheckId = MutableStateFlow<String?>(null)
     val isSyncingActivityCheckId: StateFlow<String?> = _isSyncingActivityCheckId.asStateFlow()
+
+    fun clearDiscordError() {
+        _discordErrorMessage.value = null
+    }
 
     private val _isTranslating = MutableStateFlow(false)
     val isTranslating: StateFlow<Boolean> = _isTranslating.asStateFlow()
@@ -1264,16 +1272,20 @@ class WarLedgerViewModel(
         val team = activeTeam.value ?: return
         if (!team.isUserWarLeader(currentUserId)) return
         viewModelScope.launch {
+            _discordErrorMessage.value = null
             _isVerifyingDiscord.value = true
             val result = discordBot.verifyChannel(channelId)
             _isVerifyingDiscord.value = false
             result.onSuccess { info ->
                 prefs.setDiscordChannelIdForTeam(team.id, info.channelId)
                 _verifiedDiscordChannelName.value = info.channelName
+                _discordErrorMessage.value = null
                 _snackbarMessage.value = "Connected to Discord #${info.channelName}!"
             }.onFailure { err ->
+                val msg = err.localizedMessage ?: "Could not verify Discord channel."
                 _verifiedDiscordChannelName.value = null
-                _snackbarMessage.value = err.localizedMessage ?: "Could not verify Discord channel."
+                _discordErrorMessage.value = msg
+                _snackbarMessage.value = msg
             }
         }
     }
@@ -1358,9 +1370,11 @@ class WarLedgerViewModel(
             return
         }
         viewModelScope.launch {
+            _discordErrorMessage.value = null
             _isSaving.value = true
+            val cleanChannelId = DiscordActivityBotService.cleanSnowflake(channelId)
             val postResult = discordBot.postActivityCheck(
-                rawChannelId = channelId,
+                rawChannelId = cleanChannelId,
                 teamName = team.name,
                 allegianceTag = team.allegianceTag,
                 title = title,
@@ -1369,11 +1383,11 @@ class WarLedgerViewModel(
                 postedByName = currentUserName.ifBlank { "War Leader" }
             )
             postResult.onSuccess { messageId ->
-                prefs.setDiscordChannelIdForTeam(team.id, channelId)
+                prefs.setDiscordChannelIdForTeam(team.id, cleanChannelId)
                 // Also persist the team's latest specs so all War Leaders reuse them
                 repository.saveTeamDiscordBotConfig(
                     teamId = team.id,
-                    channelId = channelId,
+                    channelId = cleanChannelId,
                     defaultTitle = title,
                     postMessage = notes,
                     slots = cleanSlots
@@ -1382,22 +1396,27 @@ class WarLedgerViewModel(
                     teamId = team.id,
                     title = title,
                     notes = notes,
-                    channelId = channelId,
+                    channelId = cleanChannelId,
                     messageId = messageId,
                     slots = cleanSlots,
                     createdByName = currentUserName.ifBlank { "War Leader" }
                 )
                 _isSaving.value = false
                 saveResult.onSuccess {
+                    _discordErrorMessage.value = null
                     _snackbarMessage.value = "Activity check posted to Discord with ${cleanSlots.size} reaction slots!"
                     onSuccess()
                 }.onFailure { err ->
-                    _snackbarMessage.value = err.localizedMessage
+                    val msg = err.localizedMessage
                         ?: "Posted to Discord, but failed to save roll call in WarLedger."
+                    _discordErrorMessage.value = msg
+                    _snackbarMessage.value = msg
                 }
             }.onFailure { err ->
                 _isSaving.value = false
-                _snackbarMessage.value = err.localizedMessage ?: "Could not post activity check to Discord."
+                val msg = err.localizedMessage ?: "Could not post activity check to Discord."
+                _discordErrorMessage.value = msg
+                _snackbarMessage.value = msg
             }
         }
     }
@@ -1431,6 +1450,7 @@ class WarLedgerViewModel(
             return
         }
         viewModelScope.launch {
+            _discordErrorMessage.value = null
             _isSaving.value = true
             val editResult = discordBot.editActivityCheckMessage(
                 rawChannelId = check.channelId,
@@ -1464,15 +1484,20 @@ class WarLedgerViewModel(
                 )
                 _isSaving.value = false
                 updateResult.onSuccess {
+                    _discordErrorMessage.value = null
                     _snackbarMessage.value = "Updated live Discord post & reaction slots!"
                     onSuccess()
                 }.onFailure { err ->
-                    _snackbarMessage.value = err.localizedMessage
+                    val msg = err.localizedMessage
                         ?: "Updated Discord message, but failed to save changes in WarLedger."
+                    _discordErrorMessage.value = msg
+                    _snackbarMessage.value = msg
                 }
             }.onFailure { err ->
                 _isSaving.value = false
-                _snackbarMessage.value = err.localizedMessage ?: "Could not edit Discord message."
+                val msg = err.localizedMessage ?: "Could not edit Discord message."
+                _discordErrorMessage.value = msg
+                _snackbarMessage.value = msg
             }
         }
     }
@@ -1481,6 +1506,7 @@ class WarLedgerViewModel(
         val team = activeTeam.value ?: return
         if (!team.isUserWarLeader(currentUserId)) return
         viewModelScope.launch {
+            _discordErrorMessage.value = null
             _isSyncingActivityCheckId.value = check.id
             val syncResult = discordBot.syncReactions(
                 rawChannelId = check.channelId,
@@ -1497,6 +1523,7 @@ class WarLedgerViewModel(
                 )
                 _isSyncingActivityCheckId.value = null
                 updateResult.onSuccess {
+                    _discordErrorMessage.value = null
                     val count = result.totalUniqueResponders
                     _snackbarMessage.value = if (count == 1) {
                         "Synced 1 Discord check-in!"
@@ -1504,11 +1531,15 @@ class WarLedgerViewModel(
                         "Synced $count unique Discord check-ins!"
                     }
                 }.onFailure { err ->
-                    _snackbarMessage.value = err.localizedMessage ?: "Failed to save synced reactions."
+                    val msg = err.localizedMessage ?: "Failed to save synced reactions."
+                    _discordErrorMessage.value = msg
+                    _snackbarMessage.value = msg
                 }
             }.onFailure { err ->
                 _isSyncingActivityCheckId.value = null
-                _snackbarMessage.value = err.localizedMessage ?: "Could not read reactions from Discord."
+                val msg = err.localizedMessage ?: "Could not read reactions from Discord."
+                _discordErrorMessage.value = msg
+                _snackbarMessage.value = msg
             }
         }
     }

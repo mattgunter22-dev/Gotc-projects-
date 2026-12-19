@@ -24,8 +24,10 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Translate
@@ -87,9 +89,11 @@ fun ActivityCheckEditorCard(
     hasSavedTeamSpecs: Boolean,
     isBotConfigured: Boolean,
     verifiedChannelName: String?,
+    discordErrorMessage: String? = null,
     isVerifyingChannel: Boolean,
     isSaving: Boolean,
     isTranslating: Boolean = false,
+    onDismissDiscordError: () -> Unit = {},
     onVerifyChannel: (String) -> Unit,
     onTranslatePost: (targetLanguage: AppLanguage, bilingual: Boolean) -> Unit = { _, _ -> },
     onSaveTeamSpecs: () -> Unit,
@@ -162,22 +166,23 @@ fun ActivityCheckEditorCard(
                 OutlinedTextField(
                     value = channelIdInput,
                     onValueChange = { raw ->
-                        onChannelIdChange(raw.filter { it.isDigit() }.take(20))
+                        onDismissDiscordError()
+                        onChannelIdChange(DiscordActivityBotService.cleanSnowflake(raw))
                     },
                     label = { Text("Discord Channel ID") },
-                    placeholder = { Text("17–20 digit Channel ID") },
+                    placeholder = { Text("17–20 digit ID or channel link") },
                     supportingText = {
-                        Text("Discord Developer Mode → Copy Channel ID")
+                        Text("Copy Channel ID (Developer Mode) or paste a Discord channel link")
                     },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("discord_channel_id_input")
                 )
                 OutlinedButton(
                     onClick = { onVerifyChannel(channelIdInput) },
-                    enabled = isBotConfigured && !isVerifyingChannel && !isSaving && channelIdInput.length >= 17,
+                    enabled = !isVerifyingChannel && !isSaving && channelIdInput.length >= 17,
                     modifier = Modifier
                         .padding(top = 4.dp)
                         .heightIn(min = 52.dp)
@@ -224,6 +229,50 @@ fun ActivityCheckEditorCard(
                             color = extendedColors.gainFg,
                             fontWeight = FontWeight.SemiBold
                         )
+                    }
+                }
+            }
+
+            if (!discordErrorMessage.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("discord_inline_error_banner")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = discordErrorMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = onDismissDiscordError,
+                            modifier = Modifier.testTag("dismiss_discord_error_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Dismiss Discord error",
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -479,6 +528,39 @@ fun ActivityCheckEditorCard(
                 )
             }
 
+            if (!discordErrorMessage.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("discord_post_error_banner")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = discordErrorMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
             // Primary Actions: Save Team Specs + Post to Discord
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -503,8 +585,7 @@ fun ActivityCheckEditorCard(
 
                 Button(
                     onClick = onPostActivityCheck,
-                    enabled = isBotConfigured &&
-                        !isSaving &&
+                    enabled = !isSaving &&
                         !isTranslating &&
                         channelIdInput.length >= 17 &&
                         slots.isNotEmpty() &&

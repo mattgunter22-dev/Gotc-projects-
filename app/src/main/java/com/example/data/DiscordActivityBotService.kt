@@ -7,13 +7,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.IOException
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
+import java.net.UnknownHostException
 
 data class DiscordReactionSyncResult(
     val slotCheckIns: Map<String, List<String>>,
@@ -25,7 +29,9 @@ data class DiscordChannelInfo(
     val channelName: String
 )
 
-class DiscordActivityBotService {
+class DiscordActivityBotService(
+    private val tokenProvider: () -> String = { BuildConfig.DISCORD_BOT_TOKEN }
+) {
 
     companion object {
         private const val DISCORD_API_BASE = "https://discord.com/api/v10"
@@ -73,29 +79,54 @@ class DiscordActivityBotService {
                 ?: "⭐"
         }
 
+        private val EMBEDDED_SNOWFLAKE_REGEX = Regex("\\d{17,20}")
+
         fun isValidSnowflake(raw: String): Boolean = SNOWFLAKE_REGEX.matches(raw.trim())
 
-        fun cleanSnowflake(raw: String): String = raw.trim().filter { it.isDigit() }.take(20)
+        /**
+         * Accepts either a raw 17-20 digit Channel ID, a Discord mention (<#channelId>),
+         * or a full Discord channel URL (https://discord.com/channels/<serverId>/<channelId>),
+         * always selecting the last 17-20 digit snowflake (the channel ID).
+         */
+        fun cleanSnowflake(raw: String): String {
+            val trimmed = raw.trim()
+            val lastSnowflake = EMBEDDED_SNOWFLAKE_REGEX.findAll(trimmed).lastOrNull()?.value
+            if (lastSnowflake != null) return lastSnowflake
+            return trimmed.filter { it.isDigit() }.take(20)
+        }
     }
 
-    fun isBotTokenConfigured(): Boolean {
+    /**
+     * Returns null when DISCORD_BOT_TOKEN looks like a real Discord Bot Token (xxx.yyy.zzz),
+     * or a clear, actionable message explaining why it is missing or invalid.
+     */
+    fun tokenConfigIssue(): String? {
         val token = readBotToken()
-        return token.isNotBlank() && token != PLACEHOLDER_TOKEN
+        if (token.isBlank() || token == PLACEHOLDER_TOKEN) {
+            return "DISCORD_BOT_TOKEN is not set. Paste your Bot Token in the Secrets panel in AI Studio and rebuild."
+        }
+        val dotCount = token.count { it == '.' }
+        if (token.length < 30 || dotCount < 2 || token.any { it.isWhitespace() }) {
+            return "DISCORD_BOT_TOKEN in AI Studio Secrets is incomplete (${token.length} chars). Paste the full ~70-character Bot Token (xxx.yyy.zzz) from Discord Developer Portal → Bot → Reset Token."
+        }
+        return null
     }
+
+    fun isBotTokenConfigured(): Boolean = tokenConfigIssue() == null
 
     private fun readBotToken(): String {
-        val raw = BuildConfig.DISCORD_BOT_TOKEN.trim()
+        val raw = tokenProvider().trim()
+            .removeSurrounding("\"")
+            .removeSurrounding("'")
+            .trim()
         return raw.removePrefix("Bot ").removePrefix("bot ").trim()
     }
 
     private fun requireConfiguredToken(): String {
-        val token = readBotToken()
-        if (token.isBlank() || token == PLACEHOLDER_TOKEN) {
-            throw IllegalStateException(
-                "Discord Bot Token is not configured. Add DISCORD_BOT_TOKEN in the Secrets panel in AI Studio and rebuild."
-            )
+        tokenConfigIssue()?.let { issue ->
+            throw IllegalStateException(issue)
         }
-        return token
+        return readBotToken()
     }
 
     suspend fun verifyChannel(rawChannelId: String): Result<DiscordChannelInfo> = withContext(Dispatchers.IO) {
@@ -104,7 +135,7 @@ class DiscordActivityBotService {
             val channelId = cleanSnowflake(rawChannelId)
             if (!isValidSnowflake(channelId)) {
                 return@withContext Result.failure(
-                    IllegalArgumentException("Enter a valid 17–20 digit Discord Channel ID (enable Developer Mode in Discord -> Copy Channel ID).")
+                    IllegalArgumentException("Enter a valid 17–20 digit Discord Channel ID or paste a Discord channel link.")
                 )
             }
             val response = withTimeout(12_000L) {
@@ -120,10 +151,12 @@ class DiscordActivityBotService {
             val json = JSONObject(response.body)
             val name = json.optString("name").ifBlank { "channel-$channelId" }
             Result.success(DiscordChannelInfo(channelId = channelId, channelName = name))
+        } catch (e: TimeoutCancellationException) {
+            Result.failure(IllegalStateException("Timed out connecting to Discord. Check internet connectivity and try again."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(IllegalStateException(friendlyNetworkError(e)))
         }
     }
 
@@ -245,10 +278,12 @@ class DiscordActivityBotService {
             }
 
             Result.success(messageId)
+        } catch (e: TimeoutCancellationException) {
+            Result.failure(IllegalStateException("Timed out posting to Discord. Check internet connectivity and try again."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(IllegalStateException(friendlyNetworkError(e)))
         }
     }
 
@@ -336,10 +371,12 @@ class DiscordActivityBotService {
             }
 
             Result.success(Unit)
+        } catch (e: TimeoutCancellationException) {
+            Result.failure(IllegalStateException("Timed out updating Discord message. Please try again."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(IllegalStateException(friendlyNetworkError(e)))
         }
     }
 
@@ -406,10 +443,12 @@ class DiscordActivityBotService {
                     totalUniqueResponders = uniqueHumanIds.size
                 )
             )
+        } catch (e: TimeoutCancellationException) {
+            Result.failure(IllegalStateException("Timed out reading Discord reactions. Please try again."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(IllegalStateException(friendlyNetworkError(e)))
         }
     }
 
@@ -491,6 +530,14 @@ class DiscordActivityBotService {
             429 -> "Discord rate-limited the request. Wait a few seconds and tap Sync again."
             else -> discordMsg ?: "Discord API returned HTTP $code."
         }
+    }
+
+    private fun friendlyNetworkError(e: Exception): String = when (e) {
+        is IllegalStateException, is IllegalArgumentException -> e.localizedMessage ?: "Discord request failed."
+        is UnknownHostException -> "Cannot reach discord.com (no internet or DNS blocked on this device/preview)."
+        is SocketTimeoutException -> "Connection to Discord timed out. Check your internet connection and try again."
+        is IOException -> "Network error talking to Discord: ${e.localizedMessage ?: "connection failed"}."
+        else -> e.localizedMessage ?: "Unexpected error talking to Discord."
     }
 
     private data class HttpResult(val code: Int, val body: String)

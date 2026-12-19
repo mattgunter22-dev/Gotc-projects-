@@ -87,12 +87,15 @@ fun ActivityCheckScreen(
     activityChecksState: UiState<List<ActivityCheck>>,
     teamBotConfig: TeamDiscordBotConfig?,
     isBotConfigured: Boolean,
+    discordTokenIssue: String? = null,
     savedChannelId: String,
     verifiedChannelName: String?,
+    discordErrorMessage: String? = null,
     isVerifyingChannel: Boolean,
     isSaving: Boolean,
     isTranslating: Boolean = false,
     syncingCheckId: String?,
+    onDismissDiscordError: () -> Unit = {},
     onVerifyChannel: (String) -> Unit,
     onTranslatePost: (
         title: String,
@@ -163,6 +166,7 @@ fun ActivityCheckScreen(
                 BotStatusBanner(
                     teamName = team.name,
                     isBotConfigured = isBotConfigured,
+                    discordTokenIssue = discordTokenIssue,
                     verifiedChannelName = verifiedChannelName
                 )
             }
@@ -189,9 +193,11 @@ fun ActivityCheckScreen(
                     hasSavedTeamSpecs = teamBotConfig != null,
                     isBotConfigured = isBotConfigured,
                     verifiedChannelName = verifiedChannelName,
+                    discordErrorMessage = discordErrorMessage,
                     isVerifyingChannel = isVerifyingChannel,
                     isSaving = isSaving,
                     isTranslating = isTranslating,
+                    onDismissDiscordError = onDismissDiscordError,
                     onVerifyChannel = onVerifyChannel,
                     onTranslatePost = { targetLang, bilingual ->
                         onTranslatePost(
@@ -399,6 +405,7 @@ fun ActivityCheckScreen(
 private fun BotStatusBanner(
     teamName: String,
     isBotConfigured: Boolean,
+    discordTokenIssue: String?,
     verifiedChannelName: String?
 ) {
     val extendedColors = LocalWarLedgerColors.current
@@ -429,7 +436,7 @@ private fun BotStatusBanner(
                     text = if (isBotConfigured) {
                         "Discord Check-In Bot Ready • Private to $teamName Leaders"
                     } else {
-                        "Connect Your Discord Bot Token in AI Studio Secrets"
+                        "Discord Bot Token Needs Attention in AI Studio Secrets"
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
@@ -440,7 +447,8 @@ private fun BotStatusBanner(
                         val chanSuffix = verifiedChannelName?.let { " Active channel: #$it." }.orEmpty()
                         "Customize $teamName's Discord post and reaction slots below, save team specs for your co-leaders, and sync check-ins anytime.$chanSuffix"
                     } else {
-                        "Add DISCORD_BOT_TOKEN in the Secrets panel in AI Studio. You can still design and save $teamName's custom post and reaction slots below."
+                        discordTokenIssue
+                            ?: "Add DISCORD_BOT_TOKEN in the Secrets panel in AI Studio. You can still design and save $teamName's custom post and reaction slots below."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface
