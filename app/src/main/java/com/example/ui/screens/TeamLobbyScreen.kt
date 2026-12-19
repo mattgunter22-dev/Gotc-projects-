@@ -99,7 +99,7 @@ fun TeamLobbyScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Multiple teams can use WarLedger independently. Each team's T1 / Leader Code (Code 1) and Submit Code (Code 2) keep all stats strictly private for just that team.",
+                            text = "Multiple teams can use Stat War Planning independently. Each team's T1 / Leader Code (Code 1) and Submit Code (Code 2) keep all stats strictly private for just that team.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

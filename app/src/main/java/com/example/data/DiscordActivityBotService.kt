@@ -180,11 +180,11 @@ class DiscordActivityBotService(
                 appendLine("${slot.emoji}  **${slot.label.trim().take(60)}**")
             }
             appendLine()
-            append("_You may select multiple slots. War Leaders sync your reactions directly into WarLedger._")
+            append("_You may select multiple slots. War Leaders sync your reactions directly into Stat War Planning._")
         }
 
         val embed = JSONObject().apply {
-            put("title", "⚔️ WarLedger Activity Check — $cleanTitle")
+            put("title", "⚔️ Stat War Planning Activity Check — $cleanTitle")
             put("description", description)
             put("color", 0x9F6E22)
             put(
@@ -486,7 +486,7 @@ class DiscordActivityBotService(
             readTimeout = 10_000
             useCaches = false
             setRequestProperty("Authorization", "Bot $token")
-            setRequestProperty("User-Agent", "DiscordBot (WarLedger, 1.0)")
+            setRequestProperty("User-Agent", "DiscordBot (Stat War Planning, 1.0)")
             setRequestProperty("Accept", "application/json")
             if (jsonBody != null) {
                 doOutput = true

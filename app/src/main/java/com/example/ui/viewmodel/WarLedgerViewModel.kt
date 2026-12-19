@@ -459,11 +459,11 @@ class WarLedgerViewModel(
                                     isMainCascade = true
                                 )
                                 ownStatus == AccessStatus.REVOKED -> AccessGateState.Revoked(
-                                    reason = "Your WarLedger access account '${record.username}' has been revoked by the Admin.",
+                                    reason = "Your Stat War Planning access account '${record.username}' has been revoked by the Admin.",
                                     isMainCascade = false
                                 )
                                 ownStatus == AccessStatus.SUSPENDED -> AccessGateState.Suspended(
-                                    reason = "Your WarLedger access account '${record.username}' is temporarily suspended by the Admin.",
+                                    reason = "Your Stat War Planning access account '${record.username}' is temporarily suspended by the Admin.",
                                     isMainCascade = false
                                 )
                                 else -> AccessGateState.Active(access = record, isAdmin = false)
@@ -809,7 +809,7 @@ class WarLedgerViewModel(
             val result = repository.unlockWithCredentials(username, password, currentUserEmail)
             _isSaving.value = false
             result.onSuccess {
-                _snackbarMessage.value = "Welcome to WarLedger!"
+                _snackbarMessage.value = "Welcome to Stat War Planning!"
             }.onFailure { err ->
                 _snackbarMessage.value = err.localizedMessage ?: "Sign in failed."
             }
@@ -1408,7 +1408,7 @@ class WarLedgerViewModel(
                     onSuccess()
                 }.onFailure { err ->
                     val msg = err.localizedMessage
-                        ?: "Posted to Discord, but failed to save roll call in WarLedger."
+                        ?: "Posted to Discord, but failed to save roll call in Stat War Planning."
                     _discordErrorMessage.value = msg
                     _snackbarMessage.value = msg
                 }
@@ -1489,7 +1489,7 @@ class WarLedgerViewModel(
                     onSuccess()
                 }.onFailure { err ->
                     val msg = err.localizedMessage
-                        ?: "Updated Discord message, but failed to save changes in WarLedger."
+                        ?: "Updated Discord message, but failed to save changes in Stat War Planning."
                     _discordErrorMessage.value = msg
                     _snackbarMessage.value = msg
                 }
@@ -1574,7 +1574,7 @@ class WarLedgerViewModel(
         viewModelScope.launch {
             val result = repository.deleteActivityCheck(team.id, checkId)
             result.onSuccess {
-                _snackbarMessage.value = "Activity check deleted from WarLedger."
+                _snackbarMessage.value = "Activity check deleted from Stat War Planning."
             }.onFailure { err ->
                 _snackbarMessage.value = err.localizedMessage ?: "Could not delete activity check."
             }

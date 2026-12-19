@@ -827,7 +827,7 @@ private fun DiscordPostPreviewBox(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "⚔️ WarLedger Activity Check — $title",
+                        text = "⚔️ Stat War Planning Activity Check — $title",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
