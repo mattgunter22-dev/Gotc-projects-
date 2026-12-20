@@ -126,28 +126,47 @@ object GotBattleEngine {
         profile: PlayerStatProfile,
         enemyTarget: EnemyTroopTarget = EnemyTroopTarget.NONE
     ): BattlePowerSummary {
+        // =========================================================================
+        // OFFICIAL GoT:C MARCH SIZE AUTO-CALCULATION FORMULAS
+        // Flat march size bonuses stack additively before applying % Max March Size.
+        // =========================================================================
         val pctMultiplier = 1.0 + (profile.percentMaxMarchSize.coerceAtLeast(0.0) / 100.0)
 
+        // March Size vs. Player (Solo Keep / PvP):
+        // (March Size + Single March Size vs. Player) * (1 + Percent Increase to Max March Size)
         val effectivePvpMarchSize =
             ((profile.marchSize + profile.singleMarchSizeVsPlayer) * pctMultiplier).roundToLong()
                 .coerceAtLeast(0L)
 
-        val sopAttackBonus = if (profile.marchSizeVsPlayerOwnedSop > 0L) {
-            profile.marchSizeVsPlayerOwnedSop
-        } else {
-            profile.marchSizeVsSop
-        }
+        // March Size vs. Player-Owned Seat of Power:
+        // (March Size + Single March Size vs. Player + March Size vs. Seats of Power + March Size vs. Player Owned SoP) * (1 + % Max)
         val effectivePlayerSopMarchSize =
-            ((profile.marchSize + sopAttackBonus) * pctMultiplier).roundToLong()
+            ((profile.marchSize +
+                profile.singleMarchSizeVsPlayer +
+                profile.marchSizeVsSop +
+                profile.marchSizeVsPlayerOwnedSop) * pctMultiplier).roundToLong()
                 .coerceAtLeast(0L)
 
+        // March Size vs. Neutral / Unowned Seat of Power:
+        // (March Size + March Size vs. Seats of Power) * (1 + % Max)
         val effectiveUnownedSopMarchSize =
             ((profile.marchSize + profile.marchSizeVsSop) * pctMultiplier).roundToLong()
                 .coerceAtLeast(0L)
 
-        val reinforceBonus = max(profile.marchSizeReinforcingSop, profile.marchSizeReinforcingOwnSop)
+        // March Size Reinforcing Own Seat of Power:
+        // (March Size + March Size Reinforcing Seats of Power + March Size Reinforcing Own SoP) * (1 + % Max)
         val effectiveSopReinforceSize =
-            ((profile.marchSize + reinforceBonus) * pctMultiplier).roundToLong()
+            ((profile.marchSize +
+                profile.marchSizeReinforcingSop +
+                profile.marchSizeReinforcingOwnSop) * pctMultiplier).roundToLong()
+                .coerceAtLeast(0L)
+
+        // March Size vs. Strategic Terrain:
+        // (March Size + Single March Size vs. Player + March Size vs. Strategic Terrain) * (1 + % Max)
+        val effectiveStrategicTerrainMarchSize =
+            ((profile.marchSize +
+                profile.singleMarchSizeVsPlayer +
+                profile.marchSizeVsStrategicTerrain) * pctMultiplier).roundToLong()
                 .coerceAtLeast(0L)
 
         val effectiveCreatureMarchSize =
@@ -177,6 +196,40 @@ object GotBattleEngine {
         }
 
         // =========================================================================
+        // DRAGON PvP STAT STACKING (Active in Combat ONLY if Dragon Lv > 41 & Has Dragon Gear)
+        // =========================================================================
+        val dragonCombatActive = profile.isDragonCombatActive
+        val stackedDragonAttack =
+            profile.dragonAttack +
+                profile.dragonAttackVsPlayer +
+                profile.dragonMarchingAttackVsPlayer +
+                profile.dragonAttackVsPlayerAtSop
+        val stackedDragonDefense =
+            profile.dragonDefense +
+                profile.dragonDefenseVsPlayer +
+                profile.dragonMarchingDefenseVsPlayer +
+                profile.dragonDefenseVsPlayerAtSop
+        val stackedDragonHealth =
+            profile.dragonHealth +
+                profile.dragonHealthVsPlayer +
+                profile.dragonMarchingHealthVsPlayer +
+                profile.dragonHealthVsPlayerAtSop
+
+        val stackedDragonDefendingAttack =
+            profile.dragonDefenderAttack + profile.dragonSopDefenderAttack
+        val stackedDragonDefendingDefense =
+            profile.dragonDefenderDefense + profile.dragonSopDefenderDefense
+        val stackedDragonDefendingHealth =
+            profile.dragonDefenderHealth + profile.dragonSopDefenderHealth
+
+        val appliedDragonAtk = if (dragonCombatActive) stackedDragonAttack else 0.0
+        val appliedDragonDef = if (dragonCombatActive) stackedDragonDefense else 0.0
+        val appliedDragonHp = if (dragonCombatActive) stackedDragonHealth else 0.0
+        val appliedDragonDefendAtk = if (dragonCombatActive) stackedDragonDefendingAttack else 0.0
+        val appliedDragonDefendDef = if (dragonCombatActive) stackedDragonDefendingDefense else 0.0
+        val appliedDragonDefendHp = if (dragonCombatActive) stackedDragonDefendingHealth else 0.0
+
+        // =========================================================================
         // 2. ATTACKING STAT STACKING (Area 2 Attack submissions ONLY)
         // =========================================================================
         val stackedMarchingAttack =
@@ -187,7 +240,8 @@ object GotBattleEngine {
                 profile.marchingAttackVsPlayerAtSop +
                 profile.rallyAttack +
                 profile.attackVsStrategicTerrain +
-                counterAttackBonus
+                counterAttackBonus +
+                appliedDragonAtk
 
         val stackedMarchingDefense =
             profile.troopDefense +
@@ -196,7 +250,8 @@ object GotBattleEngine {
                 profile.marchingDefenseVsPlayerAtSop +
                 profile.rallyDefense +
                 profile.defenseVsStrategicTerrain +
-                counterDefenseBonus
+                counterDefenseBonus +
+                appliedDragonDef
 
         val stackedMarchingHealth =
             profile.troopHealth +
@@ -205,7 +260,8 @@ object GotBattleEngine {
                 profile.marchingHealthVsPlayerAtSop +
                 profile.rallyHealth +
                 profile.healthVsStrategicTerrain +
-                counterHealthBonus
+                counterHealthBonus +
+                appliedDragonHp
 
         // =========================================================================
         // 3. DEFENDING STAT STACKING (Area 3 Defense submissions ONLY)
@@ -214,21 +270,24 @@ object GotBattleEngine {
             profile.defBaseAttack +
                 profile.defAttackVsPlayer +
                 profile.defenderAttack +
-                profile.sopDefenderAttack
+                profile.sopDefenderAttack +
+                appliedDragonDefendAtk
 
         val stackedDefendingDefense =
             profile.defBaseDefense +
                 profile.defDefenseVsPlayer +
                 profile.defenseVsPlayerAtSop +
                 profile.defenderDefense +
-                profile.sopDefenderDefense
+                profile.sopDefenderDefense +
+                appliedDragonDefendDef
 
         val stackedDefendingHealth =
             profile.defBaseHealth +
                 profile.defHealthVsPlayer +
                 profile.healthVsPlayerAtSop +
                 profile.defenderHealth +
-                profile.sopDefenderHealth
+                profile.sopDefenderHealth +
+                appliedDragonDefendHp
 
         // =========================================================================
         // 1. CORE STAT MULTIPLIER (Official Formula)
@@ -302,12 +361,20 @@ object GotBattleEngine {
             effectiveUnownedSopMarchSize = effectiveUnownedSopMarchSize,
             effectiveSopReinforceSize = effectiveSopReinforceSize,
             effectiveCreatureMarchSize = effectiveCreatureMarchSize,
+            effectiveStrategicTerrainMarchSize = effectiveStrategicTerrainMarchSize,
             stackedMarchingAttack = stackedMarchingAttack,
             stackedMarchingDefense = stackedMarchingDefense,
             stackedMarchingHealth = stackedMarchingHealth,
             stackedDefendingAttack = stackedDefendingAttack,
             stackedDefendingDefense = stackedDefendingDefense,
             stackedDefendingHealth = stackedDefendingHealth,
+            dragonCombatActive = dragonCombatActive,
+            stackedDragonAttack = stackedDragonAttack,
+            stackedDragonDefense = stackedDragonDefense,
+            stackedDragonHealth = stackedDragonHealth,
+            stackedDragonDefendingAttack = stackedDragonDefendingAttack,
+            stackedDragonDefendingDefense = stackedDragonDefendingDefense,
+            stackedDragonDefendingHealth = stackedDragonDefendingHealth,
             tierBasePower = basePower,
             rawTroopMarchPower = rawTroopMarchPower,
             combatStatMultiplier = combatStatMultiplier,

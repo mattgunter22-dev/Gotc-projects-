@@ -150,9 +150,13 @@ service cloud.firestore {
         data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
-    function isValidExtendedCombat(m) {
+    function isValidExtendedCombat(d) {
+      let m = d.get('extendedCombat', {});
+      let dl = m.get('dragonLevel', 0);
+      let hdg = m.get('hasDragonGear', 0);
+      let tdg = m.get('trackDragonGrowth', 0);
       return m is map &&
-        m.size() <= 26 &&
+        m.size() <= 47 &&
         m.keys().hasOnly([
           'attackVsPlayerAtSop',
           'marchingAttackVsPlayerAtSop', 'marchingDefenseVsPlayerAtSop', 'marchingHealthVsPlayerAtSop',
@@ -162,37 +166,38 @@ service cloud.firestore {
           'defBaseAttack', 'defBaseDefense', 'defBaseHealth',
           'defAttackVsPlayer', 'defDefenseVsPlayer', 'defHealthVsPlayer',
           'sopDefenderAttack', 'sopDefenderDefense', 'sopDefenderHealth',
-          'enemyAttackReduction', 'enemyDefenseReduction', 'enemyHealthReduction'
+          'enemyAttackReduction', 'enemyDefenseReduction', 'enemyHealthReduction',
+          'dragonLevel', 'hasDragonGear', 'trackDragonGrowth',
+          'dragonAttack', 'dragonDefense', 'dragonHealth',
+          'dragonAttackVsPlayer', 'dragonDefenseVsPlayer', 'dragonHealthVsPlayer',
+          'dragonMarchingAttackVsPlayer', 'dragonMarchingDefenseVsPlayer', 'dragonMarchingHealthVsPlayer',
+          'dragonAttackVsPlayerAtSop', 'dragonDefenseVsPlayerAtSop', 'dragonHealthVsPlayerAtSop',
+          'dragonDefenderAttack', 'dragonDefenderDefense', 'dragonDefenderHealth',
+          'dragonSopDefenderAttack', 'dragonSopDefenderDefense', 'dragonSopDefenderHealth'
         ]) &&
+        dl is number && dl >= 0 && dl <= 100 &&
+        hdg is number && hdg >= 0 && hdg <= 1 &&
+        tdg is number && tdg >= 0 && tdg <= 1 &&
+        m.get('rallyAttack', 0) is number && m.get('rallyAttack', 0) >= 0 &&
         m.get('attackVsPlayerAtSop', 0) >= 0 &&
-        m.get('marchingAttackVsPlayerAtSop', 0) >= 0 &&
-        m.get('marchingDefenseVsPlayerAtSop', 0) >= 0 &&
-        m.get('marchingHealthVsPlayerAtSop', 0) >= 0 &&
-        m.get('rallyAttack', 0) >= 0 &&
-        m.get('rallyDefense', 0) >= 0 &&
-        m.get('rallyHealth', 0) >= 0 &&
-        m.get('attackVsStrategicTerrain', 0) >= 0 &&
-        m.get('defenseVsStrategicTerrain', 0) >= 0 &&
-        m.get('healthVsStrategicTerrain', 0) >= 0 &&
-        m.get('healthVsInfantry', 0) >= 0 &&
-        m.get('healthVsRanged', 0) >= 0 &&
-        m.get('healthVsCavalry', 0) >= 0 &&
-        m.get('healthVsSiege', 0) >= 0 &&
         m.get('defBaseAttack', 0) >= 0 &&
         m.get('defBaseDefense', 0) >= 0 &&
         m.get('defBaseHealth', 0) >= 0 &&
-        m.get('defAttackVsPlayer', 0) >= 0 &&
         m.get('defDefenseVsPlayer', 0) >= 0 &&
-        m.get('defHealthVsPlayer', 0) >= 0 &&
-        m.get('sopDefenderAttack', 0) >= 0 &&
         m.get('sopDefenderDefense', 0) >= 0 &&
-        m.get('sopDefenderHealth', 0) >= 0 &&
         m.get('enemyAttackReduction', 0) >= 0 &&
-        m.get('enemyDefenseReduction', 0) >= 0 &&
-        m.get('enemyHealthReduction', 0) >= 0;
+        m.get('dragonAttack', 0) >= 0 &&
+        m.get('dragonDefense', 0) >= 0 &&
+        m.get('dragonHealth', 0) >= 0 &&
+        m.get('dragonAttackVsPlayer', 0) >= 0 &&
+        m.get('dragonMarchingAttackVsPlayer', 0) >= 0 &&
+        m.get('dragonDefenderAttack', 0) >= 0 &&
+        m.get('dragonDefenderDefense', 0) >= 0 &&
+        m.get('dragonSopDefenderDefense', 0) >= 0;
     }
 
-    function isValidPlayerStatProfile(d, teamId) {
+    function isValidPlayerStatProfile(teamId) {
+      let d = request.resource.data;
       return d.teamId == teamId &&
         isValidId(d.ownerUid) &&
         d.playerName is string && d.playerName.size() >= 1 && d.playerName.size() <= 60 &&
@@ -205,12 +210,8 @@ service cloud.firestore {
         d.marchSlots is int && d.marchSlots >= 0 && d.marchSlots <= 20 &&
         d.marchSize >= 0 &&
         d.singleMarchSizeVsPlayer >= 0 &&
-        d.marchSizeVsCreatures >= 0 &&
         d.marchSizeVsSop >= 0 &&
-        d.marchSizeReinforcingSop >= 0 &&
-        d.marchSizeReinforcingOwnSop >= 0 &&
         d.marchSizeVsPlayerOwnedSop >= 0 &&
-        d.marchSizeVsStrategicTerrain >= 0 &&
         d.percentMaxMarchSize >= 0 &&
         d.rallyCapacity >= 0 &&
         d.reinforcementCapacity >= 0 &&
@@ -218,25 +219,11 @@ service cloud.firestore {
         d.troopDefense >= 0 &&
         d.troopHealth >= 0 &&
         d.troopAttackVsPlayer >= 0 &&
-        d.troopDefenseVsPlayer >= 0 &&
-        d.troopHealthVsPlayer >= 0 &&
-        d.attackVsInfantry >= 0 &&
-        d.attackVsRanged >= 0 &&
-        d.attackVsCavalry >= 0 &&
-        d.attackVsSiege >= 0 &&
-        d.defenseVsInfantry >= 0 &&
-        d.defenseVsRanged >= 0 &&
-        d.defenseVsCavalry >= 0 &&
-        d.defenseVsSiege >= 0 &&
         d.marchingAttackVsPlayer >= 0 &&
-        d.marchingDefenseVsPlayer >= 0 &&
-        d.marchingHealthVsPlayer >= 0 &&
-        d.get('defenseVsPlayerAtSop', 0) >= 0 &&
-        d.get('healthVsPlayerAtSop', 0) >= 0 &&
         d.get('defenderAttack', 0) >= 0 &&
         d.get('defenderDefense', 0) >= 0 &&
         d.get('defenderHealth', 0) >= 0 &&
-        isValidExtendedCombat(d.get('extendedCombat', {})) &&
+        isValidExtendedCombat(d) &&
         d.effectivePvpMarchSize >= 0 &&
         d.effectiveSopMarchSize >= 0 &&
         d.effectiveMarchPower >= 0 &&
@@ -631,22 +618,20 @@ service cloud.firestore {
 
         allow create: if isValidId(teamId) &&
           isValidId(memberId) &&
-          incoming().keys().size() >= 46 &&
-          incoming().keys().size() <= 52 &&
-          incoming().keys().hasOnly(memberAllowedKeys()) &&
-          incoming().ownerUid == request.auth.uid &&
-          isValidPlayerStatProfile(incoming(), teamId) &&
+          request.resource.data.keys().hasOnly(memberAllowedKeys()) &&
+          request.resource.data.ownerUid == request.auth.uid &&
+          isValidPlayerStatProfile(teamId) &&
           isTeamMember(teamId);
 
         allow update: if isValidId(teamId) &&
           isValidId(memberId) &&
-          incoming().teamId == existing().teamId &&
-          incoming().ownerUid == existing().ownerUid &&
-          incoming().createdAt == existing().createdAt &&
-          incoming().diff(existing()).affectedKeys().hasOnly(memberMutableKeys()) &&
-          isValidPlayerStatProfile(incoming(), teamId) &&
+          request.resource.data.teamId == resource.data.teamId &&
+          request.resource.data.ownerUid == resource.data.ownerUid &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(memberMutableKeys()) &&
+          isValidPlayerStatProfile(teamId) &&
           (
-            (existing().ownerUid == request.auth.uid && isTeamMember(teamId)) ||
+            (resource.data.ownerUid == request.auth.uid && isTeamMember(teamId)) ||
             isTeamLeader(teamId)
           );
 

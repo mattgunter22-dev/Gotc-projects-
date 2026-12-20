@@ -138,6 +138,13 @@ fun PlayerDossierScreen(
                         Text(
                             text = buildString {
                                 append("Keep ${member.keepLevel}")
+                                if (member.dragonLevel > 0) {
+                                    append(" • Dragon Lv ${member.dragonLevel}")
+                                    when {
+                                        member.isDragonCombatActive -> append(" (Active)")
+                                        member.trackDragonGrowth -> append(" (Growth)")
+                                    }
+                                }
                                 if (member.allegianceTag.isNotBlank()) append(" • [${member.allegianceTag}]")
                                 append(" • Power ${WarFormatters.integer(member.accountPower)}")
                             },
@@ -266,12 +273,12 @@ fun PlayerDossierScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             StatMetricPill(
-                                label = "PvP Solo March",
+                                label = "March Size vs. Player",
                                 value = WarFormatters.integer(battle.effectivePvpMarchSize),
                                 modifier = Modifier.weight(1f)
                             )
                             StatMetricPill(
-                                label = "Player SoP March",
+                                label = "March Size vs. SoP",
                                 value = WarFormatters.integer(battle.effectivePlayerSopMarchSize),
                                 modifier = Modifier.weight(1f)
                             )
@@ -477,101 +484,187 @@ fun PlayerDossierScreen(
                 }
             }
 
-            // Section 1 Details
+            // Section 1 Details — Capacities & Auto-Calculated GoT:C March Sizes
             item {
                 ExpandableStatSection(
                     sectionNumber = "1",
                     title = strings.areaCapacitiesTitle,
-                    subtitle = "Deployment caps & Seat of Power bonuses",
+                    subtitle = "Auto-calculated GoT:C march sizes, rally & reinforcement caps",
                     expanded = sec1Open,
                     onToggle = { sec1Open = !sec1Open }
                 ) {
-                    DossierStatRow("Rally Capacity (Great Hall + Gear)", WarFormatters.integer(member.rallyCapacity))
-                    DossierStatRow("Reinforcement Capacity (Rookery + Gear)", WarFormatters.integer(member.reinforcementCapacity))
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dossier_auto_march_summary"),
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Auto-Calculated GoT:C March Sizes",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            DossierStatRow("March Size vs. Player", WarFormatters.integer(battle.effectivePvpMarchSize))
+                            DossierStatRow("March Size vs. Player Owned Seat of Power", WarFormatters.integer(battle.effectivePlayerSopMarchSize))
+                            DossierStatRow("March Size vs. Neutral Seat of Power", WarFormatters.integer(battle.effectiveUnownedSopMarchSize))
+                            DossierStatRow("March Size Reinforcing Own Seat of Power", WarFormatters.integer(battle.effectiveSopReinforceSize))
+                            if (member.marchSizeVsStrategicTerrain > 0L) {
+                                DossierStatRow("March Size vs. Strategic Terrain", WarFormatters.integer(battle.effectiveStrategicTerrainMarchSize))
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    DossierStatRow("Rally Capacity", WarFormatters.integer(member.rallyCapacity))
+                    DossierStatRow("Reinforcement Capacity", WarFormatters.integer(member.reinforcementCapacity))
                     DossierStatRow("March Slots", "+${member.marchSlots}")
-                    DossierStatRow("Base March Size", "+${WarFormatters.integer(member.marchSize)}")
+                    DossierStatRow("March Size", "+${WarFormatters.integer(member.marchSize)}")
                     DossierStatRow("Single March Size vs. Player", "+${WarFormatters.integer(member.singleMarchSizeVsPlayer)}")
-                    DossierStatRow("March Size vs. Player Owned SoP", "+${WarFormatters.integer(member.marchSizeVsPlayerOwnedSop)}")
                     DossierStatRow("March Size vs. Seats of Power", "+${WarFormatters.integer(member.marchSizeVsSop)}")
-                    DossierStatRow("March Size Reinforcing SoP", "+${WarFormatters.integer(member.marchSizeReinforcingSop)}")
-                    DossierStatRow("March Size Reinforcing Own SoP", "+${WarFormatters.integer(member.marchSizeReinforcingOwnSop)}")
+                    DossierStatRow("March Size vs. Player Owned Seat of Power", "+${WarFormatters.integer(member.marchSizeVsPlayerOwnedSop)}")
+                    DossierStatRow("March Size Reinforcing Seats of Power", "+${WarFormatters.integer(member.marchSizeReinforcingSop)}")
+                    DossierStatRow("March Size Reinforcing Own Seat of Power", "+${WarFormatters.integer(member.marchSizeReinforcingOwnSop)}")
                     DossierStatRow("March Size vs. Strategic Terrain", "+${WarFormatters.integer(member.marchSizeVsStrategicTerrain)}")
-                    DossierStatRow("Percent Increase to Max March Size", WarFormatters.percent(member.percentMaxMarchSize))
+                    DossierStatRow("Percent Increase to Maximum March Size", WarFormatters.percent(member.percentMaxMarchSize))
                 }
             }
 
-            // Section 2 Details — Complete Attack / Offensive Combat Stats (Atk / Def / HP)
+            // Section 2 Details — Authentic GoT:C PvP Attack Stat Sheet (Atk / Def / HP + Dragon PvP)
             item {
                 ExpandableStatSection(
                     sectionNumber = "2",
-                    title = "$troopName — ${strings.areaAttackTitle} (Atk / Def / HP)",
-                    subtitle = "Base, vs. Player, While Marching, SoP, Rally, Terrain & Counters",
+                    title = "$troopName — ${strings.areaAttackTitle} (PvP)",
+                    subtitle = "Base, vs. Player, While Marching, Seat of Power, Rally, Terrain, Counters & Dragon PvP",
                     expanded = sec2Open,
                     onToggle = { sec2Open = !sec2Open }
                 ) {
-                    DossierStatRow("$troopName ${strings.baseAttack}", WarFormatters.percent(member.troopAttack))
-                    DossierStatRow("$troopName ${strings.baseDefense}", WarFormatters.percent(member.troopDefense))
-                    DossierStatRow("$troopName ${strings.baseHealth}", WarFormatters.percent(member.troopHealth))
+                    DossierStatRow("$troopName Attack", WarFormatters.percent(member.troopAttack))
+                    DossierStatRow("$troopName Defense", WarFormatters.percent(member.troopDefense))
+                    DossierStatRow("$troopName Health", WarFormatters.percent(member.troopHealth))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow("$troopName ${strings.attackVsPlayer}", WarFormatters.percent(member.troopAttackVsPlayer))
-                    DossierStatRow("$troopName ${strings.defenseVsPlayer}", WarFormatters.percent(member.troopDefenseVsPlayer))
-                    DossierStatRow("$troopName ${strings.healthVsPlayer}", WarFormatters.percent(member.troopHealthVsPlayer))
+                    DossierStatRow("$troopName Attack vs. Player", WarFormatters.percent(member.troopAttackVsPlayer))
+                    DossierStatRow("$troopName Defense vs. Player", WarFormatters.percent(member.troopDefenseVsPlayer))
+                    DossierStatRow("$troopName Health vs. Player", WarFormatters.percent(member.troopHealthVsPlayer))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow("Attack While Marching vs. Player", WarFormatters.percent(member.marchingAttackVsPlayer))
-                    DossierStatRow("Defense While Marching vs. Player", WarFormatters.percent(member.marchingDefenseVsPlayer))
-                    DossierStatRow("Health While Marching vs. Player", WarFormatters.percent(member.marchingHealthVsPlayer))
+                    DossierStatRow("$troopName Attack While Marching vs. Player", WarFormatters.percent(member.marchingAttackVsPlayer))
+                    DossierStatRow("$troopName Defense While Marching vs. Player", WarFormatters.percent(member.marchingDefenseVsPlayer))
+                    DossierStatRow("$troopName Health While Marching vs. Player", WarFormatters.percent(member.marchingHealthVsPlayer))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow("Attack vs. Player at SoP", WarFormatters.percent(member.attackVsPlayerAtSop))
-                    DossierStatRow("Attack While Marching vs. Player at SoP", WarFormatters.percent(member.marchingAttackVsPlayerAtSop))
-                    DossierStatRow("Defense While Marching vs. Player at SoP", WarFormatters.percent(member.marchingDefenseVsPlayerAtSop))
-                    DossierStatRow("Health While Marching vs. Player at SoP", WarFormatters.percent(member.marchingHealthVsPlayerAtSop))
+                    DossierStatRow("$troopName Attack vs. Player at Seat of Power", WarFormatters.percent(member.attackVsPlayerAtSop))
+                    DossierStatRow("$troopName Attack While Marching vs. Player at Seat of Power", WarFormatters.percent(member.marchingAttackVsPlayerAtSop))
+                    DossierStatRow("$troopName Defense While Marching vs. Player at Seat of Power", WarFormatters.percent(member.marchingDefenseVsPlayerAtSop))
+                    DossierStatRow("$troopName Health While Marching vs. Player at Seat of Power", WarFormatters.percent(member.marchingHealthVsPlayerAtSop))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow("Rally Attack", WarFormatters.percent(member.rallyAttack))
-                    DossierStatRow("Rally Defense", WarFormatters.percent(member.rallyDefense))
-                    DossierStatRow("Rally Health", WarFormatters.percent(member.rallyHealth))
+                    DossierStatRow("Rally $troopName Attack", WarFormatters.percent(member.rallyAttack))
+                    DossierStatRow("Rally $troopName Defense", WarFormatters.percent(member.rallyDefense))
+                    DossierStatRow("Rally $troopName Health", WarFormatters.percent(member.rallyHealth))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow("Attack vs. Strategic Terrain", WarFormatters.percent(member.attackVsStrategicTerrain))
-                    DossierStatRow("Defense vs. Strategic Terrain", WarFormatters.percent(member.defenseVsStrategicTerrain))
-                    DossierStatRow("Health vs. Strategic Terrain", WarFormatters.percent(member.healthVsStrategicTerrain))
+                    DossierStatRow("$troopName Attack vs. Player at Strategic Terrain", WarFormatters.percent(member.attackVsStrategicTerrain))
+                    DossierStatRow("$troopName Defense vs. Player at Strategic Terrain", WarFormatters.percent(member.defenseVsStrategicTerrain))
+                    DossierStatRow("$troopName Health vs. Player at Strategic Terrain", WarFormatters.percent(member.healthVsStrategicTerrain))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow("vs. Infantry (Atk / Def / HP)", "${WarFormatters.percent(member.attackVsInfantry)} / ${WarFormatters.percent(member.defenseVsInfantry)} / ${WarFormatters.percent(member.healthVsInfantry)}")
-                    DossierStatRow("vs. Ranged (Atk / Def / HP)", "${WarFormatters.percent(member.attackVsRanged)} / ${WarFormatters.percent(member.defenseVsRanged)} / ${WarFormatters.percent(member.healthVsRanged)}")
-                    DossierStatRow("vs. Cavalry (Atk / Def / HP)", "${WarFormatters.percent(member.attackVsCavalry)} / ${WarFormatters.percent(member.defenseVsCavalry)} / ${WarFormatters.percent(member.healthVsCavalry)}")
-                    DossierStatRow("vs. Siege (Atk / Def / HP)", "${WarFormatters.percent(member.attackVsSiege)} / ${WarFormatters.percent(member.defenseVsSiege)} / ${WarFormatters.percent(member.healthVsSiege)}")
+                    DossierStatRow("$troopName vs. Player's Infantry (Atk / Def / HP)", "${WarFormatters.percent(member.attackVsInfantry)} / ${WarFormatters.percent(member.defenseVsInfantry)} / ${WarFormatters.percent(member.healthVsInfantry)}")
+                    DossierStatRow("$troopName vs. Player's Ranged (Atk / Def / HP)", "${WarFormatters.percent(member.attackVsRanged)} / ${WarFormatters.percent(member.defenseVsRanged)} / ${WarFormatters.percent(member.healthVsRanged)}")
+                    DossierStatRow("$troopName vs. Player's Cavalry (Atk / Def / HP)", "${WarFormatters.percent(member.attackVsCavalry)} / ${WarFormatters.percent(member.defenseVsCavalry)} / ${WarFormatters.percent(member.healthVsCavalry)}")
+                    DossierStatRow("$troopName vs. Player's Siege (Atk / Def / HP)", "${WarFormatters.percent(member.attackVsSiege)} / ${WarFormatters.percent(member.defenseVsSiege)} / ${WarFormatters.percent(member.healthVsSiege)}")
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (!member.shouldShowDragonStats) {
+                        DossierStatRow(
+                            label = "Dragon PvP Stats",
+                            value = "N/A",
+                            modifier = Modifier.testTag("dossier_attack_dragon_na")
+                        )
+                    } else {
+                        Text(
+                            text = if (member.isDragonCombatActive) {
+                                "Dragon PvP Attack Stats — Active (Dragon Lv ${member.dragonLevel} + Gear)"
+                            } else {
+                                "Dragon PvP Attack Stats — Growth Tracking (Dragon Lv ${member.dragonLevel})"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ext.amberFg,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                        DossierStatRow("Dragon Attack", WarFormatters.percent(member.dragonAttack))
+                        DossierStatRow("Dragon Defense", WarFormatters.percent(member.dragonDefense))
+                        DossierStatRow("Dragon Health", WarFormatters.percent(member.dragonHealth))
+                        DossierStatRow("Dragon Attack vs. Player", WarFormatters.percent(member.dragonAttackVsPlayer))
+                        DossierStatRow("Dragon Defense vs. Player", WarFormatters.percent(member.dragonDefenseVsPlayer))
+                        DossierStatRow("Dragon Health vs. Player", WarFormatters.percent(member.dragonHealthVsPlayer))
+                        DossierStatRow("Dragon Attack While Marching vs. Player", WarFormatters.percent(member.dragonMarchingAttackVsPlayer))
+                        DossierStatRow("Dragon Defense While Marching vs. Player", WarFormatters.percent(member.dragonMarchingDefenseVsPlayer))
+                        DossierStatRow("Dragon Health While Marching vs. Player", WarFormatters.percent(member.dragonMarchingHealthVsPlayer))
+                        DossierStatRow("Dragon Attack vs. Player at Seat of Power", WarFormatters.percent(member.dragonAttackVsPlayerAtSop))
+                        DossierStatRow("Dragon Defense vs. Player at Seat of Power", WarFormatters.percent(member.dragonDefenseVsPlayerAtSop))
+                        DossierStatRow("Dragon Health vs. Player at Seat of Power", WarFormatters.percent(member.dragonHealthVsPlayerAtSop))
+                    }
                 }
             }
 
-            // Section 3 Details — Dedicated Defense, SoP Hold, Defender & Debuff Stats Area
+            // Section 3 Details — Authentic GoT:C PvP Defense Stat Sheet (Defender, SoP Hold, Debuffs & Dragon PvP)
             item {
                 ExpandableStatSection(
                     sectionNumber = "3",
-                    title = "$troopName — ${strings.areaDefenseTitle}",
-                    subtitle = "Base Defense, vs. Player, SoP Hold, Keep Defender, Reinforcing SoP & Enemy Debuffs",
+                    title = "$troopName — ${strings.areaDefenseTitle} (PvP)",
+                    subtitle = "Defense Loadout, vs. Player, Seat of Power Hold, Defender, Enemy Debuffs & Dragon PvP",
                     expanded = sec3Open,
                     onToggle = { sec3Open = !sec3Open }
                 ) {
-                    DossierStatRow("$troopName Defense Base Attack", WarFormatters.percent(member.defBaseAttack))
-                    DossierStatRow("$troopName Defense Base Defense", WarFormatters.percent(member.defBaseDefense))
-                    DossierStatRow("$troopName Defense Base Health", WarFormatters.percent(member.defBaseHealth))
+                    DossierStatRow("$troopName Attack (Defense Loadout)", WarFormatters.percent(member.defBaseAttack))
+                    DossierStatRow("$troopName Defense (Defense Loadout)", WarFormatters.percent(member.defBaseDefense))
+                    DossierStatRow("$troopName Health (Defense Loadout)", WarFormatters.percent(member.defBaseHealth))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow("$troopName Defense Atk vs. Player", WarFormatters.percent(member.defAttackVsPlayer))
-                    DossierStatRow("$troopName Defense Def vs. Player", WarFormatters.percent(member.defDefenseVsPlayer))
-                    DossierStatRow("$troopName Defense HP vs. Player", WarFormatters.percent(member.defHealthVsPlayer))
+                    DossierStatRow("$troopName Attack vs. Player (Defense Loadout)", WarFormatters.percent(member.defAttackVsPlayer))
+                    DossierStatRow("$troopName Defense vs. Player (Defense Loadout)", WarFormatters.percent(member.defDefenseVsPlayer))
+                    DossierStatRow("$troopName Health vs. Player (Defense Loadout)", WarFormatters.percent(member.defHealthVsPlayer))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow("$troopName ${strings.defenseVsPlayerSop}", WarFormatters.percent(member.defenseVsPlayerAtSop))
-                    DossierStatRow("$troopName ${strings.healthVsPlayerSop}", WarFormatters.percent(member.healthVsPlayerAtSop))
+                    DossierStatRow("$troopName Defense vs. Player at Seat of Power", WarFormatters.percent(member.defenseVsPlayerAtSop))
+                    DossierStatRow("$troopName Health vs. Player at Seat of Power", WarFormatters.percent(member.healthVsPlayerAtSop))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow(strings.defenderAttack, WarFormatters.percent(member.defenderAttack))
-                    DossierStatRow(strings.defenderDefense, WarFormatters.percent(member.defenderDefense))
-                    DossierStatRow(strings.defenderHealth, WarFormatters.percent(member.defenderHealth))
+                    DossierStatRow("Defender Attack", WarFormatters.percent(member.defenderAttack))
+                    DossierStatRow("Defender Defense", WarFormatters.percent(member.defenderDefense))
+                    DossierStatRow("Defender Health", WarFormatters.percent(member.defenderHealth))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow("Attack Defending / Reinforcing SoP", WarFormatters.percent(member.sopDefenderAttack))
-                    DossierStatRow("Defense Defending / Reinforcing SoP", WarFormatters.percent(member.sopDefenderDefense))
-                    DossierStatRow("Health Defending / Reinforcing SoP", WarFormatters.percent(member.sopDefenderHealth))
+                    DossierStatRow("$troopName Attack While Defending Seat of Power", WarFormatters.percent(member.sopDefenderAttack))
+                    DossierStatRow("$troopName Defense While Defending Seat of Power", WarFormatters.percent(member.sopDefenderDefense))
+                    DossierStatRow("$troopName Health While Defending Seat of Power", WarFormatters.percent(member.sopDefenderHealth))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow("Enemy Attack Reduction", WarFormatters.percent(member.enemyAttackReduction))
-                    DossierStatRow("Enemy Defense Reduction", WarFormatters.percent(member.enemyDefenseReduction))
-                    DossierStatRow("Enemy Health Reduction", WarFormatters.percent(member.enemyHealthReduction))
+                    DossierStatRow("Enemy Troop Attack Reduction vs. Player", WarFormatters.percent(member.enemyAttackReduction))
+                    DossierStatRow("Enemy Troop Defense Reduction vs. Player", WarFormatters.percent(member.enemyDefenseReduction))
+                    DossierStatRow("Enemy Troop Health Reduction vs. Player", WarFormatters.percent(member.enemyHealthReduction))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (!member.shouldShowDragonStats) {
+                        DossierStatRow(
+                            label = "Dragon PvP Stats",
+                            value = "N/A",
+                            modifier = Modifier.testTag("dossier_defense_dragon_na")
+                        )
+                    } else {
+                        Text(
+                            text = if (member.isDragonCombatActive) {
+                                "Dragon PvP Defense Stats — Active (Dragon Lv ${member.dragonLevel} + Gear)"
+                            } else {
+                                "Dragon PvP Defense Stats — Growth Tracking (Dragon Lv ${member.dragonLevel})"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ext.gainFg,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                        DossierStatRow("Dragon Defender Attack", WarFormatters.percent(member.dragonDefenderAttack))
+                        DossierStatRow("Dragon Defender Defense", WarFormatters.percent(member.dragonDefenderDefense))
+                        DossierStatRow("Dragon Defender Health", WarFormatters.percent(member.dragonDefenderHealth))
+                        DossierStatRow("Dragon Attack While Defending Seat of Power", WarFormatters.percent(member.dragonSopDefenderAttack))
+                        DossierStatRow("Dragon Defense While Defending Seat of Power", WarFormatters.percent(member.dragonSopDefenderDefense))
+                        DossierStatRow("Dragon Health While Defending Seat of Power", WarFormatters.percent(member.dragonSopDefenderHealth))
+                    }
                     if (member.loadoutNote.isNotBlank()) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -661,9 +754,13 @@ fun PlayerDossierScreen(
 }
 
 @Composable
-private fun DossierStatRow(label: String, value: String) {
+private fun DossierStatRow(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

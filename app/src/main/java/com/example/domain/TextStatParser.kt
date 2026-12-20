@@ -114,6 +114,27 @@ object TextStatParser {
         var enemyDefenseReduction: Double? = null
         var enemyHealthReduction: Double? = null
 
+        // Dragon Level & Dragon PvP Stats (Area 2 Attack & Area 3 Defense)
+        var dragonLevel: Int? = null
+        var dragonAttack: Double? = null
+        var dragonDefense: Double? = null
+        var dragonHealth: Double? = null
+        var dragonAttackVsPlayer: Double? = null
+        var dragonDefenseVsPlayer: Double? = null
+        var dragonHealthVsPlayer: Double? = null
+        var dragonMarchingAttackVsPlayer: Double? = null
+        var dragonMarchingDefenseVsPlayer: Double? = null
+        var dragonMarchingHealthVsPlayer: Double? = null
+        var dragonAttackVsPlayerAtSop: Double? = null
+        var dragonDefenseVsPlayerAtSop: Double? = null
+        var dragonHealthVsPlayerAtSop: Double? = null
+        var dragonDefenderAttack: Double? = null
+        var dragonDefenderDefense: Double? = null
+        var dragonDefenderHealth: Double? = null
+        var dragonSopDefenderAttack: Double? = null
+        var dragonSopDefenderDefense: Double? = null
+        var dragonSopDefenderHealth: Double? = null
+
         val lines = rawText
             .replace("\r\n", "\n")
             .split("\n")
@@ -159,10 +180,101 @@ object TextStatParser {
 
             val numVal = extractLastNumber(line) ?: continue
 
-            // Exclude all Creature Combat stats (and creature march size except explicit capacity check)
-            if (lower.contains("creature") || lower.contains("dragon")) {
+            // Exclude all Creature Combat stats (including Dragon vs. Creature)
+            if (lower.contains("creature")) {
                 if (lower.contains("march size") && lower.contains("creature")) {
                     marchSizeVsCreatures = numVal.toLong().coerceAtLeast(0L)
+                }
+                continue
+            }
+
+            val hasSop = lower.contains("at seat") ||
+                lower.contains("at sop") ||
+                lower.contains("seat of power") ||
+                lower.contains("seats of power") ||
+                Regex("""\bsop\b""").containsMatchIn(lower)
+
+            // Parse Dragon Level & Dragon PvP stats explicitly (before troop filtering!)
+            if (lower.contains("dragon") || Regex("""\bdrag\b""").containsMatchIn(lower)) {
+                val isNonCombatDragon = lower.contains("feeding") ||
+                    lower.contains("lore") ||
+                    lower.contains("pit") ||
+                    lower.contains("xp") ||
+                    lower.contains("experience") ||
+                    lower.contains("training") ||
+                    lower.contains("cost") ||
+                    lower.contains("speed")
+                if (!isNonCombatDragon) {
+                    when {
+                        (lower.contains("level") || lower.contains("lv.") || Regex("""\blv\b""").containsMatchIn(lower)) &&
+                            !hasAttackWord(lower) && !hasDefenseWord(lower) && !hasHealthWord(lower) -> {
+                            val lvl = numVal.toInt()
+                            if (lvl in 1..100) dragonLevel = lvl
+                        }
+                        // Area 3: Dragon While Defending / Reinforcing Seat of Power
+                        (lower.contains("defending") || lower.contains("reinforc") || lower.contains("sop defend")) &&
+                            hasSop && hasAttackWord(lower) -> {
+                            dragonSopDefenderAttack = numVal.coerceAtLeast(0.0)
+                        }
+                        (lower.contains("defending") || lower.contains("reinforc") || lower.contains("sop defend")) &&
+                            hasSop && hasDefenseWord(lower) -> {
+                            dragonSopDefenderDefense = numVal.coerceAtLeast(0.0)
+                        }
+                        (lower.contains("defending") || lower.contains("reinforc") || lower.contains("sop defend")) &&
+                            hasSop && hasHealthWord(lower) -> {
+                            dragonSopDefenderHealth = numVal.coerceAtLeast(0.0)
+                        }
+                        // Area 3: Dragon Defender Attack / Defense / Health
+                        lower.contains("defender") && hasAttackWord(lower) -> {
+                            dragonDefenderAttack = numVal.coerceAtLeast(0.0)
+                        }
+                        lower.contains("defender") && hasDefenseWord(lower) -> {
+                            dragonDefenderDefense = numVal.coerceAtLeast(0.0)
+                        }
+                        lower.contains("defender") && hasHealthWord(lower) -> {
+                            dragonDefenderHealth = numVal.coerceAtLeast(0.0)
+                        }
+                        // Area 2: Dragon Attack/Defense/Health vs. Player at Seat of Power
+                        hasSop && hasAttackWord(lower) -> {
+                            dragonAttackVsPlayerAtSop = numVal.coerceAtLeast(0.0)
+                        }
+                        hasSop && hasDefenseWord(lower) -> {
+                            dragonDefenseVsPlayerAtSop = numVal.coerceAtLeast(0.0)
+                        }
+                        hasSop && hasHealthWord(lower) -> {
+                            dragonHealthVsPlayerAtSop = numVal.coerceAtLeast(0.0)
+                        }
+                        // Area 2: Dragon Attack/Defense/Health While Marching vs. Player
+                        hasMarchingWord(lower) && hasAttackWord(lower) -> {
+                            dragonMarchingAttackVsPlayer = numVal.coerceAtLeast(0.0)
+                        }
+                        hasMarchingWord(lower) && hasDefenseWord(lower) -> {
+                            dragonMarchingDefenseVsPlayer = numVal.coerceAtLeast(0.0)
+                        }
+                        hasMarchingWord(lower) && hasHealthWord(lower) -> {
+                            dragonMarchingHealthVsPlayer = numVal.coerceAtLeast(0.0)
+                        }
+                        // Area 2: Dragon Attack/Defense/Health vs. Player
+                        lower.contains("vs") && lower.contains("player") && hasAttackWord(lower) -> {
+                            dragonAttackVsPlayer = numVal.coerceAtLeast(0.0)
+                        }
+                        lower.contains("vs") && lower.contains("player") && hasDefenseWord(lower) -> {
+                            dragonDefenseVsPlayer = numVal.coerceAtLeast(0.0)
+                        }
+                        lower.contains("vs") && lower.contains("player") && hasHealthWord(lower) -> {
+                            dragonHealthVsPlayer = numVal.coerceAtLeast(0.0)
+                        }
+                        // Area 2: Base Dragon Attack / Defense / Health
+                        !lower.contains("vs") && hasAttackWord(lower) -> {
+                            dragonAttack = numVal.coerceAtLeast(0.0)
+                        }
+                        !lower.contains("vs") && hasDefenseWord(lower) -> {
+                            dragonDefense = numVal.coerceAtLeast(0.0)
+                        }
+                        !lower.contains("vs") && hasHealthWord(lower) -> {
+                            dragonHealth = numVal.coerceAtLeast(0.0)
+                        }
+                    }
                 }
                 continue
             }
@@ -177,11 +289,6 @@ object TextStatParser {
             }
             val isSpecificToPreferred = subjectTroop != null && subjectTroop == targetTroop
 
-            val hasSop = lower.contains("at seat") ||
-                lower.contains("at sop") ||
-                lower.contains("seat of power") ||
-                lower.contains("seats of power") ||
-                Regex("""\bsop\b""").containsMatchIn(lower)
             val hasTerrain = lower.contains("strategic terrain")
             val isDefenseArea = area == StatScreenshotArea.DEFENSE
 
@@ -538,7 +645,26 @@ object TextStatParser {
             sopDefenderHealth = sopDefenderHealth,
             enemyAttackReduction = enemyAttackReduction,
             enemyDefenseReduction = enemyDefenseReduction,
-            enemyHealthReduction = enemyHealthReduction
+            enemyHealthReduction = enemyHealthReduction,
+            dragonLevel = dragonLevel,
+            dragonAttack = dragonAttack,
+            dragonDefense = dragonDefense,
+            dragonHealth = dragonHealth,
+            dragonAttackVsPlayer = dragonAttackVsPlayer,
+            dragonDefenseVsPlayer = dragonDefenseVsPlayer,
+            dragonHealthVsPlayer = dragonHealthVsPlayer,
+            dragonMarchingAttackVsPlayer = dragonMarchingAttackVsPlayer,
+            dragonMarchingDefenseVsPlayer = dragonMarchingDefenseVsPlayer,
+            dragonMarchingHealthVsPlayer = dragonMarchingHealthVsPlayer,
+            dragonAttackVsPlayerAtSop = dragonAttackVsPlayerAtSop,
+            dragonDefenseVsPlayerAtSop = dragonDefenseVsPlayerAtSop,
+            dragonHealthVsPlayerAtSop = dragonHealthVsPlayerAtSop,
+            dragonDefenderAttack = dragonDefenderAttack,
+            dragonDefenderDefense = dragonDefenderDefense,
+            dragonDefenderHealth = dragonDefenderHealth,
+            dragonSopDefenderAttack = dragonSopDefenderAttack,
+            dragonSopDefenderDefense = dragonSopDefenderDefense,
+            dragonSopDefenderHealth = dragonSopDefenderHealth
         )
 
         val scoped = if (area != null) filterForArea(area, rawDraft) else rawDraft
@@ -555,6 +681,7 @@ object TextStatParser {
                 playerName = raw.playerName,
                 allegianceTag = raw.allegianceTag,
                 keepLevel = raw.keepLevel,
+                dragonLevel = raw.dragonLevel,
                 accountPower = raw.accountPower,
                 marchSlots = raw.marchSlots,
                 marchSize = raw.marchSize,
@@ -574,6 +701,7 @@ object TextStatParser {
                 playerName = raw.playerName,
                 allegianceTag = raw.allegianceTag,
                 keepLevel = raw.keepLevel,
+                dragonLevel = raw.dragonLevel,
                 accountPower = raw.accountPower,
                 detectedTroop = raw.detectedTroop,
                 troopAttack = raw.troopAttack,
@@ -606,13 +734,26 @@ object TextStatParser {
                 rallyHealth = raw.rallyHealth,
                 attackVsStrategicTerrain = raw.attackVsStrategicTerrain,
                 defenseVsStrategicTerrain = raw.defenseVsStrategicTerrain,
-                healthVsStrategicTerrain = raw.healthVsStrategicTerrain
+                healthVsStrategicTerrain = raw.healthVsStrategicTerrain,
+                dragonAttack = raw.dragonAttack,
+                dragonDefense = raw.dragonDefense,
+                dragonHealth = raw.dragonHealth,
+                dragonAttackVsPlayer = raw.dragonAttackVsPlayer,
+                dragonDefenseVsPlayer = raw.dragonDefenseVsPlayer,
+                dragonHealthVsPlayer = raw.dragonHealthVsPlayer,
+                dragonMarchingAttackVsPlayer = raw.dragonMarchingAttackVsPlayer,
+                dragonMarchingDefenseVsPlayer = raw.dragonMarchingDefenseVsPlayer,
+                dragonMarchingHealthVsPlayer = raw.dragonMarchingHealthVsPlayer,
+                dragonAttackVsPlayerAtSop = raw.dragonAttackVsPlayerAtSop,
+                dragonDefenseVsPlayerAtSop = raw.dragonDefenseVsPlayerAtSop,
+                dragonHealthVsPlayerAtSop = raw.dragonHealthVsPlayerAtSop
             )
 
             StatScreenshotArea.DEFENSE -> ParsedStatDraft(
                 playerName = raw.playerName,
                 allegianceTag = raw.allegianceTag,
                 keepLevel = raw.keepLevel,
+                dragonLevel = raw.dragonLevel,
                 accountPower = raw.accountPower,
                 detectedTroop = raw.detectedTroop,
                 defBaseAttack = raw.defBaseAttack ?: raw.troopAttack,
@@ -631,7 +772,13 @@ object TextStatParser {
                 sopDefenderHealth = raw.sopDefenderHealth,
                 enemyAttackReduction = raw.enemyAttackReduction,
                 enemyDefenseReduction = raw.enemyDefenseReduction,
-                enemyHealthReduction = raw.enemyHealthReduction
+                enemyHealthReduction = raw.enemyHealthReduction,
+                dragonDefenderAttack = raw.dragonDefenderAttack,
+                dragonDefenderDefense = raw.dragonDefenderDefense,
+                dragonDefenderHealth = raw.dragonDefenderHealth,
+                dragonSopDefenderAttack = raw.dragonSopDefenderAttack,
+                dragonSopDefenderDefense = raw.dragonSopDefenderDefense,
+                dragonSopDefenderHealth = raw.dragonSopDefenderHealth
             )
         }
     }
@@ -702,7 +849,26 @@ object TextStatParser {
             sopDefenderHealth = incoming.sopDefenderHealth ?: base.sopDefenderHealth,
             enemyAttackReduction = incoming.enemyAttackReduction ?: base.enemyAttackReduction,
             enemyDefenseReduction = incoming.enemyDefenseReduction ?: base.enemyDefenseReduction,
-            enemyHealthReduction = incoming.enemyHealthReduction ?: base.enemyHealthReduction
+            enemyHealthReduction = incoming.enemyHealthReduction ?: base.enemyHealthReduction,
+            dragonLevel = incoming.dragonLevel ?: base.dragonLevel,
+            dragonAttack = incoming.dragonAttack ?: base.dragonAttack,
+            dragonDefense = incoming.dragonDefense ?: base.dragonDefense,
+            dragonHealth = incoming.dragonHealth ?: base.dragonHealth,
+            dragonAttackVsPlayer = incoming.dragonAttackVsPlayer ?: base.dragonAttackVsPlayer,
+            dragonDefenseVsPlayer = incoming.dragonDefenseVsPlayer ?: base.dragonDefenseVsPlayer,
+            dragonHealthVsPlayer = incoming.dragonHealthVsPlayer ?: base.dragonHealthVsPlayer,
+            dragonMarchingAttackVsPlayer = incoming.dragonMarchingAttackVsPlayer ?: base.dragonMarchingAttackVsPlayer,
+            dragonMarchingDefenseVsPlayer = incoming.dragonMarchingDefenseVsPlayer ?: base.dragonMarchingDefenseVsPlayer,
+            dragonMarchingHealthVsPlayer = incoming.dragonMarchingHealthVsPlayer ?: base.dragonMarchingHealthVsPlayer,
+            dragonAttackVsPlayerAtSop = incoming.dragonAttackVsPlayerAtSop ?: base.dragonAttackVsPlayerAtSop,
+            dragonDefenseVsPlayerAtSop = incoming.dragonDefenseVsPlayerAtSop ?: base.dragonDefenseVsPlayerAtSop,
+            dragonHealthVsPlayerAtSop = incoming.dragonHealthVsPlayerAtSop ?: base.dragonHealthVsPlayerAtSop,
+            dragonDefenderAttack = incoming.dragonDefenderAttack ?: base.dragonDefenderAttack,
+            dragonDefenderDefense = incoming.dragonDefenderDefense ?: base.dragonDefenderDefense,
+            dragonDefenderHealth = incoming.dragonDefenderHealth ?: base.dragonDefenderHealth,
+            dragonSopDefenderAttack = incoming.dragonSopDefenderAttack ?: base.dragonSopDefenderAttack,
+            dragonSopDefenderDefense = incoming.dragonSopDefenderDefense ?: base.dragonSopDefenderDefense,
+            dragonSopDefenderHealth = incoming.dragonSopDefenderHealth ?: base.dragonSopDefenderHealth
         )
         return merged.copy(fieldsExtractedCount = countPopulatedFields(merged))
     }
@@ -728,7 +894,13 @@ object TextStatParser {
             d.defBaseAttack, d.defBaseDefense, d.defBaseHealth,
             d.defAttackVsPlayer, d.defDefenseVsPlayer, d.defHealthVsPlayer,
             d.sopDefenderAttack, d.sopDefenderDefense, d.sopDefenderHealth,
-            d.enemyAttackReduction, d.enemyDefenseReduction, d.enemyHealthReduction
+            d.enemyAttackReduction, d.enemyDefenseReduction, d.enemyHealthReduction,
+            d.dragonLevel, d.dragonAttack, d.dragonDefense, d.dragonHealth,
+            d.dragonAttackVsPlayer, d.dragonDefenseVsPlayer, d.dragonHealthVsPlayer,
+            d.dragonMarchingAttackVsPlayer, d.dragonMarchingDefenseVsPlayer, d.dragonMarchingHealthVsPlayer,
+            d.dragonAttackVsPlayerAtSop, d.dragonDefenseVsPlayerAtSop, d.dragonHealthVsPlayerAtSop,
+            d.dragonDefenderAttack, d.dragonDefenderDefense, d.dragonDefenderHealth,
+            d.dragonSopDefenderAttack, d.dragonSopDefenderDefense, d.dragonSopDefenderHealth
         ).count { it != null }
     }
 

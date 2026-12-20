@@ -826,7 +826,13 @@ private fun RosterMemberCard(
                         }
                     }
                     Text(
-                        text = "Keep ${member.keepLevel} • Account Power ${WarFormatters.compact(member.accountPower)}",
+                        text = buildString {
+                            append("Keep ${member.keepLevel}")
+                            if (member.dragonLevel > 0) {
+                                append(" • Dragon Lv ${member.dragonLevel}")
+                            }
+                            append(" • Power ${WarFormatters.compact(member.accountPower)}")
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -854,7 +860,7 @@ private fun RosterMemberCard(
                             color = ext.amberFg
                         )
                         Text(
-                            text = "PvP March ${WarFormatters.integer(member.effectivePvpMarchSize)} • SoP ${WarFormatters.integer(member.effectiveSopMarchSize)}",
+                            text = "vs. Player ${WarFormatters.integer(member.effectivePvpMarchSize)} • vs. SoP ${WarFormatters.integer(member.effectiveSopMarchSize)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -126,6 +126,7 @@ fun ActivityCheckScreen(
     var selectedPreset by rememberSaveable(team.id) { mutableStateOf("WAR_WINDOWS") }
     var slots by remember(team.id) { mutableStateOf(DiscordActivityBotService.PRESET_WAR_WINDOWS) }
     var hydratedFromConfig by rememberSaveable(team.id) { mutableStateOf(false) }
+    var userEditedDraft by rememberSaveable(team.id) { mutableStateOf(false) }
 
     var editingCheck by remember { mutableStateOf<ActivityCheck?>(null) }
     var pendingDeleteCheck by remember { mutableStateOf<ActivityCheck?>(null) }
@@ -136,16 +137,24 @@ fun ActivityCheckScreen(
         }
     }
 
-    // Hydrate the team's saved Discord Bot specs (custom post & slots) once loaded from Firestore
+    // Hydrate the team's saved Discord Bot specs once loaded, without overwriting anything the user already typed
     LaunchedEffect(team.id, teamBotConfig) {
         if (teamBotConfig != null && !hydratedFromConfig) {
-            if (teamBotConfig.channelId.isNotBlank()) channelIdInput = teamBotConfig.channelId
-            if (teamBotConfig.defaultTitle.isNotBlank()) titleInput = teamBotConfig.defaultTitle
-            if (teamBotConfig.postMessage.isNotBlank()) postMessageInput = teamBotConfig.postMessage
-            val savedSlots = teamBotConfig.toSlots()
-            if (savedSlots.isNotEmpty()) {
-                slots = savedSlots
-                selectedPreset = "CUSTOM"
+            if (channelIdInput.isBlank() && teamBotConfig.channelId.isNotBlank()) {
+                channelIdInput = teamBotConfig.channelId
+            }
+            if (!userEditedDraft) {
+                if (titleInput.isBlank() && teamBotConfig.defaultTitle.isNotBlank()) {
+                    titleInput = teamBotConfig.defaultTitle
+                }
+                if (postMessageInput.isBlank() && teamBotConfig.postMessage.isNotBlank()) {
+                    postMessageInput = teamBotConfig.postMessage
+                }
+                val savedSlots = teamBotConfig.toSlots()
+                if (savedSlots.isNotEmpty()) {
+                    slots = savedSlots
+                    selectedPreset = "CUSTOM"
+                }
             }
             hydratedFromConfig = true
         }
@@ -177,16 +186,24 @@ fun ActivityCheckScreen(
                     channelIdInput = channelIdInput,
                     onChannelIdChange = { channelIdInput = it },
                     titleInput = titleInput,
-                    onTitleChange = { titleInput = it },
+                    onTitleChange = {
+                        userEditedDraft = true
+                        titleInput = it
+                    },
                     postMessageInput = postMessageInput,
-                    onPostMessageChange = { postMessageInput = it },
+                    onPostMessageChange = {
+                        userEditedDraft = true
+                        postMessageInput = it
+                    },
                     slots = slots,
                     onSlotsChange = { updated ->
+                        userEditedDraft = true
                         slots = updated
                         selectedPreset = "CUSTOM"
                     },
                     selectedPreset = selectedPreset,
                     onSelectPreset = { presetKey, presetSlots ->
+                        userEditedDraft = true
                         selectedPreset = presetKey
                         slots = presetSlots
                     },

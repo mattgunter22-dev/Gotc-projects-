@@ -227,4 +227,164 @@ class TextStatParserAndBattleEngineTest {
         assertEquals(0.625, GotBattleEngine.triangleMultiplier(MainTroop.CAVALRY, EnemyTroopTarget.INFANTRY), 0.0001)
         assertEquals(0.625, GotBattleEngine.triangleMultiplier(MainTroop.RANGED, EnemyTroopTarget.CAVALRY), 0.0001)
     }
+
+    @Test
+    fun autoCalculatesGotcMarchSizesVsPlayerAndVsSopAdditively() {
+        val profile = PlayerStatProfile(
+            playerName = "MarchTester",
+            mainTroop = MainTroop.RANGED.name,
+            troopTier = 11,
+            marchSize = 132_358L,
+            singleMarchSizeVsPlayer = 13_475L,
+            marchSizeVsSop = 8_923L,
+            marchSizeVsPlayerOwnedSop = 22_398L,
+            marchSizeReinforcingSop = 221L,
+            marchSizeReinforcingOwnSop = 500L,
+            marchSizeVsStrategicTerrain = 10_000L,
+            percentMaxMarchSize = 22.441
+        )
+
+        val summary = GotBattleEngine.calculate(profile)
+        val pct = 1.0 + 22.441 / 100.0
+
+        // March Size vs. Player = (Base + Single vs. Player) * pct
+        assertEquals(
+            kotlin.math.round((132_358L + 13_475L) * pct).toLong(),
+            summary.effectivePvpMarchSize
+        )
+        // March Size vs. Player-Owned SoP = (Base + Single vs. Player + vs. SoP + vs. Player-Owned SoP) * pct
+        assertEquals(
+            kotlin.math.round((132_358L + 13_475L + 8_923L + 22_398L) * pct).toLong(),
+            summary.effectivePlayerSopMarchSize
+        )
+        // March Size vs. Neutral / Unowned SoP = (Base + vs. SoP) * pct
+        assertEquals(
+            kotlin.math.round((132_358L + 8_923L) * pct).toLong(),
+            summary.effectiveUnownedSopMarchSize
+        )
+        // March Size Reinforcing Own SoP = (Base + Reinforcing SoP + Reinforcing Own SoP) * pct
+        assertEquals(
+            kotlin.math.round((132_358L + 221L + 500L) * pct).toLong(),
+            summary.effectiveSopReinforceSize
+        )
+        // March Size vs. Strategic Terrain = (Base + Single vs. Player + vs. Strategic Terrain) * pct
+        assertEquals(
+            kotlin.math.round((132_358L + 13_475L + 10_000L) * pct).toLong(),
+            summary.effectiveStrategicTerrainMarchSize
+        )
+    }
+
+    @Test
+    fun parsesDragonLevelAndDragonPvpStatsWhileIgnoringCreatureAndPveDragonLines() {
+        val atkText = """
+            Dragon Level 48
+            Dragon Attack +650.5%
+            Dragon Defense +410.25%
+            Dragon Health +520.0%
+            Dragon Attack vs. Player +810.0%
+            Dragon Defense vs. Player +390.5%
+            Dragon Health vs. Player +440.0%
+            Dragon Attack While Marching vs. Player +920.25%
+            Dragon Attack vs. Player at Seat of Power +410.0%
+            Dragon Attack vs. Creature +9999.0%
+            Dragon Feeding Cost Efficiency +50.0%
+            Dragon Defender Defense +777.0%
+        """.trimIndent()
+
+        val atkDraft = TextStatParser.parse(atkText, MainTroop.RANGED, StatScreenshotArea.ATTACK)
+        assertEquals(48, atkDraft.dragonLevel)
+        assertEquals(650.5, atkDraft.dragonAttack ?: -1.0, 0.001)
+        assertEquals(410.25, atkDraft.dragonDefense ?: -1.0, 0.001)
+        assertEquals(520.0, atkDraft.dragonHealth ?: -1.0, 0.001)
+        assertEquals(810.0, atkDraft.dragonAttackVsPlayer ?: -1.0, 0.001)
+        assertEquals(390.5, atkDraft.dragonDefenseVsPlayer ?: -1.0, 0.001)
+        assertEquals(440.0, atkDraft.dragonHealthVsPlayer ?: -1.0, 0.001)
+        assertEquals(920.25, atkDraft.dragonMarchingAttackVsPlayer ?: -1.0, 0.001)
+        assertEquals(410.0, atkDraft.dragonAttackVsPlayerAtSop ?: -1.0, 0.001)
+        // Dragon Defense stat in Area 2 MUST be filtered out
+        assertNull(atkDraft.dragonDefenderDefense)
+
+        val defText = """
+            Dragon Lv 48
+            Dragon Defender Attack +540.0%
+            Dragon Defender Defense +615.5%
+            Dragon Defender Health +590.25%
+            Dragon Attack While Defending Seat of Power +330.0%
+            Dragon Defense While Defending Seat of Power +380.0%
+            Dragon Health While Defending Seat of Power +365.0%
+            Dragon Attack vs. Player +810.0%
+        """.trimIndent()
+
+        val defDraft = TextStatParser.parse(defText, MainTroop.RANGED, StatScreenshotArea.DEFENSE)
+        assertEquals(48, defDraft.dragonLevel)
+        assertEquals(540.0, defDraft.dragonDefenderAttack ?: -1.0, 0.001)
+        assertEquals(615.5, defDraft.dragonDefenderDefense ?: -1.0, 0.001)
+        assertEquals(590.25, defDraft.dragonDefenderHealth ?: -1.0, 0.001)
+        assertEquals(330.0, defDraft.dragonSopDefenderAttack ?: -1.0, 0.001)
+        assertEquals(380.0, defDraft.dragonSopDefenderDefense ?: -1.0, 0.001)
+        assertEquals(365.0, defDraft.dragonSopDefenderHealth ?: -1.0, 0.001)
+        // Dragon Attack stat in Area 3 MUST be filtered out
+        assertNull(defDraft.dragonAttackVsPlayer)
+    }
+
+    @Test
+    fun dragonPvpActivationAndGrowthVisibilityFollowExactLevel42AndGearRule() {
+        val baseStats = mapOf(
+            ExtendedCombatKeys.DRAGON_ATTACK to 300.0,
+            ExtendedCombatKeys.DRAGON_ATTACK_VS_PLAYER to 500.0,
+            ExtendedCombatKeys.DRAGON_DEFENDER_DEFENSE to 400.0
+        )
+
+        // Rule 1: Dragon Lv 42 (> 41) + Has Dragon Gear -> Active & Shown & Added to PvP combat
+        val activeDragon = PlayerStatProfile(
+            playerName = "ActiveDrag",
+            mainTroop = MainTroop.INFANTRY.name,
+            troopTier = 11,
+            marchSize = 100_000L,
+            troopAttack = 1000.0,
+            defenderDefense = 1000.0,
+            extendedCombat = baseStats + mapOf(
+                ExtendedCombatKeys.DRAGON_LEVEL to 42.0,
+                ExtendedCombatKeys.HAS_DRAGON_GEAR to 1.0,
+                ExtendedCombatKeys.TRACK_DRAGON_GROWTH to 0.0
+            )
+        )
+        assertTrue(activeDragon.isDragonCombatActive)
+        assertTrue(activeDragon.shouldShowDragonStats)
+        val activeCalc = GotBattleEngine.calculate(activeDragon)
+        assertTrue(activeCalc.dragonCombatActive)
+        assertEquals(1800.0, activeCalc.stackedMarchingAttack, 0.001)
+        assertEquals(1400.0, activeCalc.stackedDefendingDefense, 0.001)
+
+        // Neither Rule 1 nor Rule 2: Dragon Lv 41 (not > 41) + Gear, no Growth Tracking -> 1-line N/A, NOT added
+        val lv41NotActive = activeDragon.copy(
+            extendedCombat = baseStats + mapOf(
+                ExtendedCombatKeys.DRAGON_LEVEL to 41.0,
+                ExtendedCombatKeys.HAS_DRAGON_GEAR to 1.0,
+                ExtendedCombatKeys.TRACK_DRAGON_GROWTH to 0.0
+            )
+        )
+        assertTrue(!lv41NotActive.isDragonCombatActive)
+        assertTrue(!lv41NotActive.shouldShowDragonStats)
+        val lv41Calc = GotBattleEngine.calculate(lv41NotActive)
+        assertTrue(!lv41Calc.dragonCombatActive)
+        assertEquals(1000.0, lv41Calc.stackedMarchingAttack, 0.001)
+        assertEquals(1000.0, lv41Calc.stackedDefendingDefense, 0.001)
+
+        // Rule 2: Dragon Lv 35 + no Gear + Track Dragon Growth enabled -> Shown for tracking, NOT inflating PvP power
+        val growthTracked = activeDragon.copy(
+            extendedCombat = baseStats + mapOf(
+                ExtendedCombatKeys.DRAGON_LEVEL to 35.0,
+                ExtendedCombatKeys.HAS_DRAGON_GEAR to 0.0,
+                ExtendedCombatKeys.TRACK_DRAGON_GROWTH to 1.0
+            )
+        )
+        assertTrue(!growthTracked.isDragonCombatActive)
+        assertTrue(growthTracked.shouldShowDragonStats)
+        val growthCalc = GotBattleEngine.calculate(growthTracked)
+        assertTrue(!growthCalc.dragonCombatActive)
+        assertEquals(1000.0, growthCalc.stackedMarchingAttack, 0.001)
+        assertEquals(1000.0, growthCalc.stackedDefendingDefense, 0.001)
+    }
 }
+

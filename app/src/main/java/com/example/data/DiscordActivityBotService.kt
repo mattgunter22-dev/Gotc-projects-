@@ -160,6 +160,47 @@ class DiscordActivityBotService(
         }
     }
 
+    internal fun buildDiscordPostContent(
+        teamName: String,
+        allegianceTag: String,
+        cleanTitle: String,
+        postMessage: String,
+        slots: List<ActivityTimeSlot>,
+        postedByName: String
+    ): String {
+        val tagPrefix = if (allegianceTag.isNotBlank()) "[$allegianceTag] " else ""
+        val cleanPost = postMessage.trim().take(MAX_POST_LENGTH)
+
+        val headerLine = "⚔️ **$tagPrefix$teamName — $cleanTitle**"
+        val slotSection = buildString {
+            appendLine("**React below to check in:**")
+            slots.forEach { slot ->
+                appendLine("${slot.emoji}  **${slot.label.trim().take(60)}**")
+            }
+        }.trimEnd()
+        val footerLine = "_Posted by ${postedByName.ifBlank { "War Leader" }} • React to any slots you can make._"
+
+        val overhead = headerLine.length + slotSection.length + footerLine.length + 10
+        val maxBodyChars = (2000 - overhead).coerceAtLeast(0)
+        val fittedPost = if (cleanPost.length > maxBodyChars) {
+            cleanPost.take((maxBodyChars - 1).coerceAtLeast(0)).trimEnd() + "…"
+        } else {
+            cleanPost
+        }
+
+        return buildString {
+            appendLine(headerLine)
+            if (fittedPost.isNotBlank()) {
+                appendLine()
+                appendLine(fittedPost)
+            }
+            appendLine()
+            appendLine(slotSection)
+            appendLine()
+            append(footerLine)
+        }.take(2000)
+    }
+
     private fun buildDiscordPostPayload(
         teamName: String,
         allegianceTag: String,
@@ -168,35 +209,17 @@ class DiscordActivityBotService(
         slots: List<ActivityTimeSlot>,
         postedByName: String
     ): JSONObject {
-        val tagPrefix = if (allegianceTag.isNotBlank()) "[$allegianceTag] " else ""
-        val cleanPost = postMessage.trim().take(MAX_POST_LENGTH)
-        val description = buildString {
-            if (cleanPost.isNotBlank()) {
-                appendLine(cleanPost)
-                appendLine()
-            }
-            appendLine("**React below to check in:**")
-            slots.forEach { slot ->
-                appendLine("${slot.emoji}  **${slot.label.trim().take(60)}**")
-            }
-            appendLine()
-            append("_You may select multiple slots. War Leaders sync your reactions directly into Stat War Planning._")
-        }
-
-        val embed = JSONObject().apply {
-            put("title", "⚔️ Stat War Planning Activity Check — $cleanTitle")
-            put("description", description)
-            put("color", 0x9F6E22)
-            put(
-                "footer",
-                JSONObject().apply {
-                    put("text", "${tagPrefix}$teamName • Posted by ${postedByName.ifBlank { "War Leader" }}")
-                }
-            )
-        }
+        val fullContent = buildDiscordPostContent(
+            teamName = teamName,
+            allegianceTag = allegianceTag,
+            cleanTitle = cleanTitle,
+            postMessage = postMessage,
+            slots = slots,
+            postedByName = postedByName
+        )
         return JSONObject().apply {
-            put("content", "**$tagPrefix$teamName — Activity Check:** $cleanTitle")
-            put("embeds", JSONArray().put(embed))
+            put("content", fullContent)
+            put("embeds", JSONArray())
         }
     }
 
@@ -486,7 +509,7 @@ class DiscordActivityBotService(
             readTimeout = 10_000
             useCaches = false
             setRequestProperty("Authorization", "Bot $token")
-            setRequestProperty("User-Agent", "DiscordBot (Stat War Planning, 1.0)")
+            setRequestProperty("User-Agent", "DiscordBot (WarLedger, 1.0)")
             setRequestProperty("Accept", "application/json")
             if (jsonBody != null) {
                 doOutput = true

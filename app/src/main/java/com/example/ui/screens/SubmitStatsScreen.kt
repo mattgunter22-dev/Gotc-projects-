@@ -80,6 +80,7 @@ import com.example.ui.components.WarFormatters
 import com.example.ui.i18n.LocalWarStrings
 import com.example.ui.theme.LocalWarLedgerColors
 import com.example.ui.theme.StatNumberLarge
+import com.example.ui.theme.StatNumberSmall
 import com.example.ui.viewmodel.ScanUiState
 import com.example.ui.viewmodel.StatFormState
 
@@ -274,12 +275,12 @@ fun SubmitStatsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Live Attack & Defense Power",
+                                text = "Live GoT:C Attack & Defense Preview",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = ext.amberFg
                             )
                             Text(
-                                text = "PvP March ${WarFormatters.integer(livePreview.effectivePvpMarchSize)} • Atk ${WarFormatters.percent(livePreview.stackedMarchingAttack)} • Def ${WarFormatters.percent(livePreview.stackedDefendingDefense)} (${WarFormatters.compact(livePreview.defendingEffectivePower)})",
+                                text = "vs. Player ${WarFormatters.integer(livePreview.effectivePvpMarchSize)} • vs. SoP ${WarFormatters.integer(livePreview.effectivePlayerSopMarchSize)} • Atk ${WarFormatters.percent(livePreview.stackedMarchingAttack)} • Def ${WarFormatters.percent(livePreview.stackedDefendingDefense)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -366,15 +367,61 @@ fun SubmitStatsScreen(
                                 isDecimal = false,
                                 modifier = Modifier.weight(1f)
                             )
+                            NumericField(
+                                label = "Dragon Level",
+                                value = formState.dragonLevel,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonLevel = v) } },
+                                isDecimal = false,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("submit_dragon_level_input")
+                            )
                             OutlinedTextField(
                                 value = formState.allegianceTag,
                                 onValueChange = { v -> onUpdateForm { it.copy(allegianceTag = v.uppercase().take(12)) } },
                                 label = { Text("Tag") },
                                 placeholder = { Text(defaultTag.ifBlank { "OMEN" }) },
                                 singleLine = true,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(0.9f)
                             )
                         }
+
+                        // Dragon PvP Eligibility & Stat Growth Tracking Toggles
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = formState.hasDragonGear,
+                                onClick = { onUpdateForm { it.copy(hasDragonGear = !it.hasDragonGear) } },
+                                label = { Text("Has Dragon Gear", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("dragon_gear_toggle")
+                            )
+                            FilterChip(
+                                selected = formState.trackDragonGrowth,
+                                onClick = { onUpdateForm { it.copy(trackDragonGrowth = !it.trackDragonGrowth) } },
+                                label = { Text("Track Dragon Growth", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("track_dragon_growth_toggle")
+                            )
+                        }
+                        Text(
+                            text = when {
+                                formState.isDragonCombatActive ->
+                                    "Dragon Lv ${formState.parsedDragonLevel} + Dragon Gear: Dragon PvP stats active on Attack & Defense sheets."
+                                formState.trackDragonGrowth ->
+                                    "Growth Tracking enabled: Dragon PvP stats unlocked for tracking (added to PvP power at Dragon Lv 42+ with Gear)."
+                                else ->
+                                    "Dragon PvP Stats: N/A (requires Dragon Lv 42+ with Dragon Gear, or enable Track Dragon Growth)."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (formState.isDragonCombatActive) ext.amberFg else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -439,7 +486,7 @@ fun SubmitStatsScreen(
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "Reinforce Capacity",
+                            label = "Reinforcement Capacity",
                             value = formState.reinforcementCapacity,
                             onValueChange = { v -> onUpdateForm { it.copy(reinforcementCapacity = v) } },
                             isDecimal = false,
@@ -448,14 +495,14 @@ fun SubmitStatsScreen(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         NumericField(
-                            label = "March Size (Base)",
+                            label = "March Size",
                             value = formState.marchSize,
                             onValueChange = { v -> onUpdateForm { it.copy(marchSize = v) } },
                             isDecimal = false,
-                            modifier = Modifier.weight(1.3f)
+                            modifier = Modifier.weight(1.2f)
                         )
                         NumericField(
-                            label = "Max March %",
+                            label = "% Increase Max March",
                             value = formState.percentMaxMarchSize,
                             onValueChange = { v -> onUpdateForm { it.copy(percentMaxMarchSize = v) } },
                             isDecimal = true,
@@ -464,7 +511,7 @@ fun SubmitStatsScreen(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         NumericField(
-                            label = "Single March vs. Player",
+                            label = "Single March Size vs. Player",
                             value = formState.singleMarchSizeVsPlayer,
                             onValueChange = { v -> onUpdateForm { it.copy(singleMarchSizeVsPlayer = v) } },
                             isDecimal = false,
@@ -480,11 +527,11 @@ fun SubmitStatsScreen(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         NumericField(
-                            label = "vs. Seats of Power",
+                            label = "March Size vs. Seats of Power",
                             value = formState.marchSizeVsSop,
                             onValueChange = { v -> onUpdateForm { it.copy(marchSizeVsSop = v) } },
                             isDecimal = false,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1.2f)
                         )
                         NumericField(
                             label = "March Slots",
@@ -496,7 +543,7 @@ fun SubmitStatsScreen(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         NumericField(
-                            label = "Reinforcing SoP",
+                            label = "Reinforcing Seats of Power",
                             value = formState.marchSizeReinforcingSop,
                             onValueChange = { v -> onUpdateForm { it.copy(marchSizeReinforcingSop = v) } },
                             isDecimal = false,
@@ -517,20 +564,62 @@ fun SubmitStatsScreen(
                         isDecimal = false,
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    // Auto-Calculated Official GoT:C March Size Breakdown (Live)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("auto_march_size_summary"),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Auto-Calculated GoT:C March Sizes",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            AutoMarchRow(
+                                label = "March Size vs. Player",
+                                value = WarFormatters.integer(livePreview.effectivePvpMarchSize)
+                            )
+                            AutoMarchRow(
+                                label = "March Size vs. Player Owned SoP",
+                                value = WarFormatters.integer(livePreview.effectivePlayerSopMarchSize)
+                            )
+                            AutoMarchRow(
+                                label = "March Size vs. Neutral SoP",
+                                value = WarFormatters.integer(livePreview.effectiveUnownedSopMarchSize)
+                            )
+                            AutoMarchRow(
+                                label = "March Size Reinforcing Own SoP",
+                                value = WarFormatters.integer(livePreview.effectiveSopReinforceSize)
+                            )
+                            Text(
+                                text = "GoT:C Formula: (Base + Applicable Flat Bonuses) × (1 + % Increase to Max March Size)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
 
             // =========================================================================
-            // AREA 2: ALL ATTACK & OFFENSIVE COMBAT STATS — ATK / DEF / HP (3 SS REQ)
-            // Base, vs. Player, While Marching, SoP Marching, Rally, Terrain, Counters
-            // (Excludes ALL Creature Combat)
+            // AREA 2: ALL ATTACK PvP COMBAT STATS — ATK / DEF / HP (3 SS REQ)
+            // Authentic GoT:C PvP wording (Excludes ALL Creature Combat)
             // =========================================================================
             item(key = "area_2_attack") {
                 StatAreaCard(
                     area = StatScreenshotArea.ATTACK,
                     areaNumber = "AREA 2",
-                    title = "$troopLabel — ${strings.areaAttackTitle} (Atk / Def / HP)",
-                    subtitle = "Submit 3 screenshots covering Base, vs. Player, While Marching, SoP, Rally, Terrain & Counter stats (Atk, Def & HP — no creature stats).",
+                    title = "$troopLabel — ${strings.areaAttackTitle} (PvP)",
+                    subtitle = "Submit 3 Attack screenshots covering Base, vs. Player, While Marching, Seat of Power, Rally, Strategic Terrain, Counters & Dragon PvP (no creature stats).",
                     icon = Icons.Rounded.LocalFireDepartment,
                     accentBg = ext.amberBg,
                     accentFg = ext.amberFg,
@@ -554,14 +643,14 @@ fun SubmitStatsScreen(
                     onScanThisArea = { onScanArea(StatScreenshotArea.ATTACK) }
                 ) {
                     Text(
-                        text = "$troopLabel Base Combat (%)",
+                        text = "$troopLabel Attack / Defense / Health (%)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "Base Atk %",
+                            label = "Attack %",
                             value = formState.troopAttack,
                             onValueChange = { v -> onUpdateForm { it.copy(troopAttack = v) } },
                             isDecimal = true,
@@ -570,7 +659,7 @@ fun SubmitStatsScreen(
                                 .testTag("attack_base_input")
                         )
                         NumericField(
-                            label = "Base Def %",
+                            label = "Defense %",
                             value = formState.troopDefense,
                             onValueChange = { v -> onUpdateForm { it.copy(troopDefense = v) } },
                             isDecimal = true,
@@ -579,7 +668,7 @@ fun SubmitStatsScreen(
                                 .testTag("defense_base_input")
                         )
                         NumericField(
-                            label = "Base HP %",
+                            label = "Health %",
                             value = formState.troopHealth,
                             onValueChange = { v -> onUpdateForm { it.copy(troopHealth = v) } },
                             isDecimal = true,
@@ -590,14 +679,14 @@ fun SubmitStatsScreen(
                     }
 
                     Text(
-                        text = "$troopLabel vs. Player (%)",
+                        text = "$troopLabel Attack / Defense / Health vs. Player (%)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "Atk vs. Player",
+                            label = "Attack %",
                             value = formState.troopAttackVsPlayer,
                             onValueChange = { v -> onUpdateForm { it.copy(troopAttackVsPlayer = v) } },
                             isDecimal = true,
@@ -606,7 +695,7 @@ fun SubmitStatsScreen(
                                 .testTag("attack_vs_player_input")
                         )
                         NumericField(
-                            label = "Def vs. Player",
+                            label = "Defense %",
                             value = formState.troopDefenseVsPlayer,
                             onValueChange = { v -> onUpdateForm { it.copy(troopDefenseVsPlayer = v) } },
                             isDecimal = true,
@@ -615,7 +704,7 @@ fun SubmitStatsScreen(
                                 .testTag("defense_vs_player_input")
                         )
                         NumericField(
-                            label = "HP vs. Player",
+                            label = "Health %",
                             value = formState.troopHealthVsPlayer,
                             onValueChange = { v -> onUpdateForm { it.copy(troopHealthVsPlayer = v) } },
                             isDecimal = true,
@@ -626,14 +715,14 @@ fun SubmitStatsScreen(
                     }
 
                     Text(
-                        text = "While Marching vs. Player (%)",
+                        text = "$troopLabel Attack / Defense / Health While Marching vs. Player (%)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "March Atk %",
+                            label = "Attack %",
                             value = formState.marchingAttackVsPlayer,
                             onValueChange = { v -> onUpdateForm { it.copy(marchingAttackVsPlayer = v) } },
                             isDecimal = true,
@@ -642,7 +731,7 @@ fun SubmitStatsScreen(
                                 .testTag("attack_marching_sop_input")
                         )
                         NumericField(
-                            label = "March Def %",
+                            label = "Defense %",
                             value = formState.marchingDefenseVsPlayer,
                             onValueChange = { v -> onUpdateForm { it.copy(marchingDefenseVsPlayer = v) } },
                             isDecimal = true,
@@ -651,7 +740,7 @@ fun SubmitStatsScreen(
                                 .testTag("defense_marching_player_input")
                         )
                         NumericField(
-                            label = "March HP %",
+                            label = "Health %",
                             value = formState.marchingHealthVsPlayer,
                             onValueChange = { v -> onUpdateForm { it.copy(marchingHealthVsPlayer = v) } },
                             isDecimal = true,
@@ -662,13 +751,13 @@ fun SubmitStatsScreen(
                     }
 
                     Text(
-                        text = "Attacking & Marching vs. Player at SoP (%)",
+                        text = "$troopLabel vs. Player at Seat of Power (%)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                     NumericField(
-                        label = "$troopLabel Attack vs. Player at SoP %",
+                        label = "$troopLabel Attack vs. Player at Seat of Power %",
                         value = formState.attackVsPlayerAtSop,
                         onValueChange = { v -> onUpdateForm { it.copy(attackVsPlayerAtSop = v) } },
                         isDecimal = true,
@@ -676,23 +765,29 @@ fun SubmitStatsScreen(
                             .fillMaxWidth()
                             .testTag("attack_vs_player_sop_input")
                     )
+                    Text(
+                        text = "$troopLabel While Marching vs. Player at Seat of Power (%)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium
+                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "March Atk SoP",
+                            label = "Attack %",
                             value = formState.marchingAttackVsPlayerAtSop,
                             onValueChange = { v -> onUpdateForm { it.copy(marchingAttackVsPlayerAtSop = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "March Def SoP",
+                            label = "Defense %",
                             value = formState.marchingDefenseVsPlayerAtSop,
                             onValueChange = { v -> onUpdateForm { it.copy(marchingDefenseVsPlayerAtSop = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "March HP SoP",
+                            label = "Health %",
                             value = formState.marchingHealthVsPlayerAtSop,
                             onValueChange = { v -> onUpdateForm { it.copy(marchingHealthVsPlayerAtSop = v) } },
                             isDecimal = true,
@@ -703,14 +798,14 @@ fun SubmitStatsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Text(
-                        text = "Rally Combat (%)",
+                        text = "Rally $troopLabel Attack / Defense / Health (%)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "Rally Atk %",
+                            label = "Attack %",
                             value = formState.rallyAttack,
                             onValueChange = { v -> onUpdateForm { it.copy(rallyAttack = v) } },
                             isDecimal = true,
@@ -719,14 +814,14 @@ fun SubmitStatsScreen(
                                 .testTag("rally_attack_input")
                         )
                         NumericField(
-                            label = "Rally Def %",
+                            label = "Defense %",
                             value = formState.rallyDefense,
                             onValueChange = { v -> onUpdateForm { it.copy(rallyDefense = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "Rally HP %",
+                            label = "Health %",
                             value = formState.rallyHealth,
                             onValueChange = { v -> onUpdateForm { it.copy(rallyHealth = v) } },
                             isDecimal = true,
@@ -735,28 +830,28 @@ fun SubmitStatsScreen(
                     }
 
                     Text(
-                        text = "Strategic Terrain Combat (%)",
+                        text = "$troopLabel Attack / Defense / Health vs. Player at Strategic Terrain (%)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "Terrain Atk %",
+                            label = "Attack %",
                             value = formState.attackVsStrategicTerrain,
                             onValueChange = { v -> onUpdateForm { it.copy(attackVsStrategicTerrain = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "Terrain Def %",
+                            label = "Defense %",
                             value = formState.defenseVsStrategicTerrain,
                             onValueChange = { v -> onUpdateForm { it.copy(defenseVsStrategicTerrain = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "Terrain HP %",
+                            label = "Health %",
                             value = formState.healthVsStrategicTerrain,
                             onValueChange = { v -> onUpdateForm { it.copy(healthVsStrategicTerrain = v) } },
                             isDecimal = true,
@@ -767,116 +862,268 @@ fun SubmitStatsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Text(
-                        text = "Troop Matchup Counters — Attack / Defense / Health (%)",
+                        text = "$troopLabel vs. Player's Troop Type — Attack / Defense / Health (%)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
+                    Text(
+                        text = "vs. Player's Infantry",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "Atk vs. INF",
+                            label = "Attack %",
                             value = formState.attackVsInfantry,
                             onValueChange = { v -> onUpdateForm { it.copy(attackVsInfantry = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "Def vs. INF",
+                            label = "Defense %",
                             value = formState.defenseVsInfantry,
                             onValueChange = { v -> onUpdateForm { it.copy(defenseVsInfantry = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "HP vs. INF",
+                            label = "Health %",
                             value = formState.healthVsInfantry,
                             onValueChange = { v -> onUpdateForm { it.copy(healthVsInfantry = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    Text(
+                        text = "vs. Player's Ranged",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "Atk vs. RNG",
+                            label = "Attack %",
                             value = formState.attackVsRanged,
                             onValueChange = { v -> onUpdateForm { it.copy(attackVsRanged = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "Def vs. RNG",
+                            label = "Defense %",
                             value = formState.defenseVsRanged,
                             onValueChange = { v -> onUpdateForm { it.copy(defenseVsRanged = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "HP vs. RNG",
+                            label = "Health %",
                             value = formState.healthVsRanged,
                             onValueChange = { v -> onUpdateForm { it.copy(healthVsRanged = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    Text(
+                        text = "vs. Player's Cavalry",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "Atk vs. CAV",
+                            label = "Attack %",
                             value = formState.attackVsCavalry,
                             onValueChange = { v -> onUpdateForm { it.copy(attackVsCavalry = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "Def vs. CAV",
+                            label = "Defense %",
                             value = formState.defenseVsCavalry,
                             onValueChange = { v -> onUpdateForm { it.copy(defenseVsCavalry = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "HP vs. CAV",
+                            label = "Health %",
                             value = formState.healthVsCavalry,
                             onValueChange = { v -> onUpdateForm { it.copy(healthVsCavalry = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    Text(
+                        text = "vs. Player's Siege",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "Atk vs. Siege",
+                            label = "Attack %",
                             value = formState.attackVsSiege,
                             onValueChange = { v -> onUpdateForm { it.copy(attackVsSiege = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "Def vs. Siege",
+                            label = "Defense %",
                             value = formState.defenseVsSiege,
                             onValueChange = { v -> onUpdateForm { it.copy(defenseVsSiege = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "HP vs. Siege",
+                            label = "Health %",
                             value = formState.healthVsSiege,
                             onValueChange = { v -> onUpdateForm { it.copy(healthVsSiege = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                     }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // Conditional Dragon PvP Attack Stats (shown if Lv 42+ & Gear OR Track Growth; else 1-line N/A)
+                    if (!formState.shouldShowDragonStats) {
+                        DragonStatsNaLine(tag = "submit_attack_dragon_na")
+                    } else {
+                        Text(
+                            text = if (formState.isDragonCombatActive) {
+                                "Dragon PvP Attack Stats — Active (Dragon Lv ${formState.parsedDragonLevel} + Gear)"
+                            } else {
+                                "Dragon PvP Attack Stats — Growth Tracking"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ext.amberFg,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Dragon Attack / Defense / Health (%)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NumericField(
+                                label = "Attack %",
+                                value = formState.dragonAttack,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonAttack = v) } },
+                                isDecimal = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("dragon_attack_input")
+                            )
+                            NumericField(
+                                label = "Defense %",
+                                value = formState.dragonDefense,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonDefense = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            NumericField(
+                                label = "Health %",
+                                value = formState.dragonHealth,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonHealth = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Text(
+                            text = "Dragon Attack / Defense / Health vs. Player (%)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NumericField(
+                                label = "Attack %",
+                                value = formState.dragonAttackVsPlayer,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonAttackVsPlayer = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            NumericField(
+                                label = "Defense %",
+                                value = formState.dragonDefenseVsPlayer,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonDefenseVsPlayer = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            NumericField(
+                                label = "Health %",
+                                value = formState.dragonHealthVsPlayer,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonHealthVsPlayer = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Text(
+                            text = "Dragon Attack / Defense / Health While Marching vs. Player (%)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NumericField(
+                                label = "Attack %",
+                                value = formState.dragonMarchingAttackVsPlayer,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonMarchingAttackVsPlayer = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            NumericField(
+                                label = "Defense %",
+                                value = formState.dragonMarchingDefenseVsPlayer,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonMarchingDefenseVsPlayer = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            NumericField(
+                                label = "Health %",
+                                value = formState.dragonMarchingHealthVsPlayer,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonMarchingHealthVsPlayer = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Text(
+                            text = "Dragon Attack / Defense / Health vs. Player at Seat of Power (%)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NumericField(
+                                label = "Attack %",
+                                value = formState.dragonAttackVsPlayerAtSop,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonAttackVsPlayerAtSop = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            NumericField(
+                                label = "Defense %",
+                                value = formState.dragonDefenseVsPlayerAtSop,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonDefenseVsPlayerAtSop = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            NumericField(
+                                label = "Health %",
+                                value = formState.dragonHealthVsPlayerAtSop,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonHealthVsPlayerAtSop = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             }
 
             // =========================================================================
-            // AREA 3: DEFENSE, HOLDING SoP, DEFENDER & ENEMY DEBUFFS (3 SS REQ)
-            // Separate Dedicated Area — All Defense/Defender/SoP Hold/Debuff Atk/Def/HP
+            // AREA 3: DEFENSE PvP STAT SHEET — DEFENDING KEEP & SEAT OF POWER (3 SS REQ)
+            // Authentic GoT:C PvP wording — Strictly isolated to Defense calculations
             // =========================================================================
             item(key = "area_3_defense") {
                 StatAreaCard(
                     area = StatScreenshotArea.DEFENSE,
                     areaNumber = "AREA 3",
-                    title = "$troopLabel — ${strings.areaDefenseTitle}",
-                    subtitle = "Submit 3 Defense screenshots: Base Defense, vs. Player, vs. Player at SoP, Keep Defender, Reinforcing SoP & Enemy Reductions (all stats here apply ONLY to Defense).",
+                    title = "$troopLabel — ${strings.areaDefenseTitle} (PvP)",
+                    subtitle = "Submit 3 Defense screenshots covering Defense Gear Base, vs. Player, Seat of Power, Defender, Enemy Reductions & Dragon Defender PvP.",
                     icon = Icons.Rounded.Shield,
                     accentBg = ext.gainBg,
                     accentFg = ext.gainFg,
@@ -900,14 +1147,14 @@ fun SubmitStatsScreen(
                     onScanThisArea = { onScanArea(StatScreenshotArea.DEFENSE) }
                 ) {
                     Text(
-                        text = "Defense Gear — Base $troopLabel Stats (%)",
+                        text = "$troopLabel Attack / Defense / Health — Defense Loadout (%)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "Def Base Atk",
+                            label = "Attack %",
                             value = formState.defBaseAttack,
                             onValueChange = { v -> onUpdateForm { it.copy(defBaseAttack = v) } },
                             isDecimal = true,
@@ -916,7 +1163,7 @@ fun SubmitStatsScreen(
                                 .testTag("def_base_attack_input")
                         )
                         NumericField(
-                            label = "Def Base Def",
+                            label = "Defense %",
                             value = formState.defBaseDefense,
                             onValueChange = { v -> onUpdateForm { it.copy(defBaseDefense = v) } },
                             isDecimal = true,
@@ -925,7 +1172,7 @@ fun SubmitStatsScreen(
                                 .testTag("def_base_defense_input")
                         )
                         NumericField(
-                            label = "Def Base HP",
+                            label = "Health %",
                             value = formState.defBaseHealth,
                             onValueChange = { v -> onUpdateForm { it.copy(defBaseHealth = v) } },
                             isDecimal = true,
@@ -936,14 +1183,14 @@ fun SubmitStatsScreen(
                     }
 
                     Text(
-                        text = "Defense Gear — $troopLabel vs. Player (%)",
+                        text = "$troopLabel Attack / Defense / Health vs. Player — Defense Loadout (%)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "Def Atk vs. P",
+                            label = "Attack %",
                             value = formState.defAttackVsPlayer,
                             onValueChange = { v -> onUpdateForm { it.copy(defAttackVsPlayer = v) } },
                             isDecimal = true,
@@ -952,7 +1199,7 @@ fun SubmitStatsScreen(
                                 .testTag("def_attack_vs_player_input")
                         )
                         NumericField(
-                            label = "Def Def vs. P",
+                            label = "Defense %",
                             value = formState.defDefenseVsPlayer,
                             onValueChange = { v -> onUpdateForm { it.copy(defDefenseVsPlayer = v) } },
                             isDecimal = true,
@@ -961,7 +1208,7 @@ fun SubmitStatsScreen(
                                 .testTag("def_defense_vs_player_input")
                         )
                         NumericField(
-                            label = "Def HP vs. P",
+                            label = "Health %",
                             value = formState.defHealthVsPlayer,
                             onValueChange = { v -> onUpdateForm { it.copy(defHealthVsPlayer = v) } },
                             isDecimal = true,
@@ -974,14 +1221,14 @@ fun SubmitStatsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Text(
-                        text = "Defense & Health vs. Player at SoP (%)",
+                        text = "$troopLabel Defense & Health vs. Player at Seat of Power (%)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         NumericField(
-                            label = "Def vs. Player at SoP %",
+                            label = "Defense vs. Player at SoP %",
                             value = formState.defenseVsPlayerAtSop,
                             onValueChange = { v -> onUpdateForm { it.copy(defenseVsPlayerAtSop = v) } },
                             isDecimal = true,
@@ -990,7 +1237,7 @@ fun SubmitStatsScreen(
                                 .testTag("defense_vs_player_sop_input")
                         )
                         NumericField(
-                            label = "HP vs. Player at SoP %",
+                            label = "Health vs. Player at SoP %",
                             value = formState.healthVsPlayerAtSop,
                             onValueChange = { v -> onUpdateForm { it.copy(healthVsPlayerAtSop = v) } },
                             isDecimal = true,
@@ -1003,14 +1250,14 @@ fun SubmitStatsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Text(
-                        text = "Defender Stats (Defender Attack / Defense / Health %)",
+                        text = "Defender Attack / Defense / Health (%)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "Defender Attack",
+                            label = "Defender Atk %",
                             value = formState.defenderAttack,
                             onValueChange = { v -> onUpdateForm { it.copy(defenderAttack = v) } },
                             isDecimal = true,
@@ -1019,7 +1266,7 @@ fun SubmitStatsScreen(
                                 .testTag("defender_attack_input")
                         )
                         NumericField(
-                            label = "Defender Defense",
+                            label = "Defender Def %",
                             value = formState.defenderDefense,
                             onValueChange = { v -> onUpdateForm { it.copy(defenderDefense = v) } },
                             isDecimal = true,
@@ -1028,7 +1275,7 @@ fun SubmitStatsScreen(
                                 .testTag("defender_defense_input")
                         )
                         NumericField(
-                            label = "Defender Health",
+                            label = "Defender HP %",
                             value = formState.defenderHealth,
                             onValueChange = { v -> onUpdateForm { it.copy(defenderHealth = v) } },
                             isDecimal = true,
@@ -1039,28 +1286,28 @@ fun SubmitStatsScreen(
                     }
 
                     Text(
-                        text = "Defending / Reinforcing Seat of Power (%)",
+                        text = "$troopLabel Attack / Defense / Health While Defending Seat of Power (%)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "SoP Defend Atk",
+                            label = "Attack %",
                             value = formState.sopDefenderAttack,
                             onValueChange = { v -> onUpdateForm { it.copy(sopDefenderAttack = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "SoP Defend Def",
+                            label = "Defense %",
                             value = formState.sopDefenderDefense,
                             onValueChange = { v -> onUpdateForm { it.copy(sopDefenderDefense = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "SoP Defend HP",
+                            label = "Health %",
                             value = formState.sopDefenderHealth,
                             onValueChange = { v -> onUpdateForm { it.copy(sopDefenderHealth = v) } },
                             isDecimal = true,
@@ -1071,33 +1318,109 @@ fun SubmitStatsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Text(
-                        text = "Enemy Combat Reductions / Debuffs vs. Player (%)",
+                        text = "Enemy Troop Attack / Defense / Health Reduction vs. Player (%)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumericField(
-                            label = "Enemy Atk Red.",
+                            label = "Atk Reduction %",
                             value = formState.enemyAttackReduction,
                             onValueChange = { v -> onUpdateForm { it.copy(enemyAttackReduction = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "Enemy Def Red.",
+                            label = "Def Reduction %",
                             value = formState.enemyDefenseReduction,
                             onValueChange = { v -> onUpdateForm { it.copy(enemyDefenseReduction = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
                         NumericField(
-                            label = "Enemy HP Red.",
+                            label = "HP Reduction %",
                             value = formState.enemyHealthReduction,
                             onValueChange = { v -> onUpdateForm { it.copy(enemyHealthReduction = v) } },
                             isDecimal = true,
                             modifier = Modifier.weight(1f)
                         )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // Conditional Dragon PvP Defense Stats (shown if Lv 42+ & Gear OR Track Growth; else 1-line N/A)
+                    if (!formState.shouldShowDragonStats) {
+                        DragonStatsNaLine(tag = "submit_defense_dragon_na")
+                    } else {
+                        Text(
+                            text = if (formState.isDragonCombatActive) {
+                                "Dragon PvP Defense Stats — Active (Dragon Lv ${formState.parsedDragonLevel} + Gear)"
+                            } else {
+                                "Dragon PvP Defense Stats — Growth Tracking"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ext.gainFg,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Dragon Defender Attack / Defense / Health (%)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NumericField(
+                                label = "Attack %",
+                                value = formState.dragonDefenderAttack,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonDefenderAttack = v) } },
+                                isDecimal = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("dragon_defender_attack_input")
+                            )
+                            NumericField(
+                                label = "Defense %",
+                                value = formState.dragonDefenderDefense,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonDefenderDefense = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            NumericField(
+                                label = "Health %",
+                                value = formState.dragonDefenderHealth,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonDefenderHealth = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Text(
+                            text = "Dragon Attack / Defense / Health While Defending Seat of Power (%)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NumericField(
+                                label = "Attack %",
+                                value = formState.dragonSopDefenderAttack,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonSopDefenderAttack = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            NumericField(
+                                label = "Defense %",
+                                value = formState.dragonSopDefenderDefense,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonSopDefenderDefense = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            NumericField(
+                                label = "Health %",
+                                value = formState.dragonSopDefenderHealth,
+                                onValueChange = { v -> onUpdateForm { it.copy(dragonSopDefenderHealth = v) } },
+                                isDecimal = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
@@ -1635,3 +1958,59 @@ private fun NumericField(
         modifier = modifier
     )
 }
+
+@Composable
+private fun AutoMarchRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = StatNumberSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun DragonStatsNaLine(tag: String) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(tag),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Dragon PvP Stats",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = "N/A",
+                style = StatNumberSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+

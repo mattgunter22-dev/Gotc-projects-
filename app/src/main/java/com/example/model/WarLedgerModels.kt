@@ -155,6 +155,33 @@ object ExtendedCombatKeys {
     const val ENEMY_DEFENSE_REDUCTION = "enemyDefenseReduction"
     const val ENEMY_HEALTH_REDUCTION = "enemyHealthReduction"
 
+    // Dragon Profile & Conditional Visibility Flags (PvP active at Lv 42+ & Dragon Gear, or Growth Tracking)
+    const val DRAGON_LEVEL = "dragonLevel"
+    const val HAS_DRAGON_GEAR = "hasDragonGear"
+    const val TRACK_DRAGON_GROWTH = "trackDragonGrowth"
+
+    // Area 2: Dragon PvP Attack Stats (%) — Excludes all Dragon vs. Creature stats
+    const val DRAGON_ATTACK = "dragonAttack"
+    const val DRAGON_DEFENSE = "dragonDefense"
+    const val DRAGON_HEALTH = "dragonHealth"
+    const val DRAGON_ATTACK_VS_PLAYER = "dragonAttackVsPlayer"
+    const val DRAGON_DEFENSE_VS_PLAYER = "dragonDefenseVsPlayer"
+    const val DRAGON_HEALTH_VS_PLAYER = "dragonHealthVsPlayer"
+    const val DRAGON_MARCHING_ATTACK_VS_PLAYER = "dragonMarchingAttackVsPlayer"
+    const val DRAGON_MARCHING_DEFENSE_VS_PLAYER = "dragonMarchingDefenseVsPlayer"
+    const val DRAGON_MARCHING_HEALTH_VS_PLAYER = "dragonMarchingHealthVsPlayer"
+    const val DRAGON_ATTACK_VS_PLAYER_AT_SOP = "dragonAttackVsPlayerAtSop"
+    const val DRAGON_DEFENSE_VS_PLAYER_AT_SOP = "dragonDefenseVsPlayerAtSop"
+    const val DRAGON_HEALTH_VS_PLAYER_AT_SOP = "dragonHealthVsPlayerAtSop"
+
+    // Area 3: Dragon PvP Defense Stats (%)
+    const val DRAGON_DEFENDER_ATTACK = "dragonDefenderAttack"
+    const val DRAGON_DEFENDER_DEFENSE = "dragonDefenderDefense"
+    const val DRAGON_DEFENDER_HEALTH = "dragonDefenderHealth"
+    const val DRAGON_SOP_DEFENDER_ATTACK = "dragonSopDefenderAttack"
+    const val DRAGON_SOP_DEFENDER_DEFENSE = "dragonSopDefenderDefense"
+    const val DRAGON_SOP_DEFENDER_HEALTH = "dragonSopDefenderHealth"
+
     val ALL: Set<String> = setOf(
         ATTACK_VS_PLAYER_AT_SOP,
         MARCHING_ATTACK_VS_PLAYER_AT_SOP,
@@ -181,7 +208,28 @@ object ExtendedCombatKeys {
         SOP_DEFENDER_HEALTH,
         ENEMY_ATTACK_REDUCTION,
         ENEMY_DEFENSE_REDUCTION,
-        ENEMY_HEALTH_REDUCTION
+        ENEMY_HEALTH_REDUCTION,
+        DRAGON_LEVEL,
+        HAS_DRAGON_GEAR,
+        TRACK_DRAGON_GROWTH,
+        DRAGON_ATTACK,
+        DRAGON_DEFENSE,
+        DRAGON_HEALTH,
+        DRAGON_ATTACK_VS_PLAYER,
+        DRAGON_DEFENSE_VS_PLAYER,
+        DRAGON_HEALTH_VS_PLAYER,
+        DRAGON_MARCHING_ATTACK_VS_PLAYER,
+        DRAGON_MARCHING_DEFENSE_VS_PLAYER,
+        DRAGON_MARCHING_HEALTH_VS_PLAYER,
+        DRAGON_ATTACK_VS_PLAYER_AT_SOP,
+        DRAGON_DEFENSE_VS_PLAYER_AT_SOP,
+        DRAGON_HEALTH_VS_PLAYER_AT_SOP,
+        DRAGON_DEFENDER_ATTACK,
+        DRAGON_DEFENDER_DEFENSE,
+        DRAGON_DEFENDER_HEALTH,
+        DRAGON_SOP_DEFENDER_ATTACK,
+        DRAGON_SOP_DEFENDER_DEFENSE,
+        DRAGON_SOP_DEFENDER_HEALTH
     )
 }
 
@@ -344,6 +392,37 @@ data class PlayerStatProfile(
     @get:Exclude val enemyAttackReduction: Double get() = ext(ExtendedCombatKeys.ENEMY_ATTACK_REDUCTION)
     @get:Exclude val enemyDefenseReduction: Double get() = ext(ExtendedCombatKeys.ENEMY_DEFENSE_REDUCTION)
     @get:Exclude val enemyHealthReduction: Double get() = ext(ExtendedCombatKeys.ENEMY_HEALTH_REDUCTION)
+
+    // Dragon Profile & Conditional PvP Rules
+    @get:Exclude val dragonLevel: Int get() = ext(ExtendedCombatKeys.DRAGON_LEVEL).toInt().coerceIn(0, 100)
+    @get:Exclude val hasDragonGear: Boolean get() = ext(ExtendedCombatKeys.HAS_DRAGON_GEAR) >= 0.5
+    @get:Exclude val trackDragonGrowth: Boolean get() = ext(ExtendedCombatKeys.TRACK_DRAGON_GROWTH) >= 0.5
+    /** Rule 1: Over Lv 41 Dragon (Lv 42+) AND has Dragon Gear -> Dragon PvP stats count in battle calculations. */
+    @get:Exclude val isDragonCombatActive: Boolean get() = dragonLevel > 41 && hasDragonGear
+    /** Rule 1 OR Rule 2: Show full Dragon PvP stat sheet if combat-active OR tracking growth; otherwise show 1-line N/A. */
+    @get:Exclude val shouldShowDragonStats: Boolean get() = isDragonCombatActive || trackDragonGrowth
+
+    // Area 2: Dragon PvP Attack Stats (%)
+    @get:Exclude val dragonAttack: Double get() = ext(ExtendedCombatKeys.DRAGON_ATTACK)
+    @get:Exclude val dragonDefense: Double get() = ext(ExtendedCombatKeys.DRAGON_DEFENSE)
+    @get:Exclude val dragonHealth: Double get() = ext(ExtendedCombatKeys.DRAGON_HEALTH)
+    @get:Exclude val dragonAttackVsPlayer: Double get() = ext(ExtendedCombatKeys.DRAGON_ATTACK_VS_PLAYER)
+    @get:Exclude val dragonDefenseVsPlayer: Double get() = ext(ExtendedCombatKeys.DRAGON_DEFENSE_VS_PLAYER)
+    @get:Exclude val dragonHealthVsPlayer: Double get() = ext(ExtendedCombatKeys.DRAGON_HEALTH_VS_PLAYER)
+    @get:Exclude val dragonMarchingAttackVsPlayer: Double get() = ext(ExtendedCombatKeys.DRAGON_MARCHING_ATTACK_VS_PLAYER)
+    @get:Exclude val dragonMarchingDefenseVsPlayer: Double get() = ext(ExtendedCombatKeys.DRAGON_MARCHING_DEFENSE_VS_PLAYER)
+    @get:Exclude val dragonMarchingHealthVsPlayer: Double get() = ext(ExtendedCombatKeys.DRAGON_MARCHING_HEALTH_VS_PLAYER)
+    @get:Exclude val dragonAttackVsPlayerAtSop: Double get() = ext(ExtendedCombatKeys.DRAGON_ATTACK_VS_PLAYER_AT_SOP)
+    @get:Exclude val dragonDefenseVsPlayerAtSop: Double get() = ext(ExtendedCombatKeys.DRAGON_DEFENSE_VS_PLAYER_AT_SOP)
+    @get:Exclude val dragonHealthVsPlayerAtSop: Double get() = ext(ExtendedCombatKeys.DRAGON_HEALTH_VS_PLAYER_AT_SOP)
+
+    // Area 3: Dragon PvP Defense Stats (%)
+    @get:Exclude val dragonDefenderAttack: Double get() = ext(ExtendedCombatKeys.DRAGON_DEFENDER_ATTACK)
+    @get:Exclude val dragonDefenderDefense: Double get() = ext(ExtendedCombatKeys.DRAGON_DEFENDER_DEFENSE)
+    @get:Exclude val dragonDefenderHealth: Double get() = ext(ExtendedCombatKeys.DRAGON_DEFENDER_HEALTH)
+    @get:Exclude val dragonSopDefenderAttack: Double get() = ext(ExtendedCombatKeys.DRAGON_SOP_DEFENDER_ATTACK)
+    @get:Exclude val dragonSopDefenderDefense: Double get() = ext(ExtendedCombatKeys.DRAGON_SOP_DEFENDER_DEFENSE)
+    @get:Exclude val dragonSopDefenderHealth: Double get() = ext(ExtendedCombatKeys.DRAGON_SOP_DEFENDER_HEALTH)
 }
 
 @Keep
@@ -374,12 +453,20 @@ data class BattlePowerSummary(
     val effectiveUnownedSopMarchSize: Long,
     val effectiveSopReinforceSize: Long,
     val effectiveCreatureMarchSize: Long,
+    val effectiveStrategicTerrainMarchSize: Long = 0L,
     val stackedMarchingAttack: Double,
     val stackedMarchingDefense: Double,
     val stackedMarchingHealth: Double,
     val stackedDefendingAttack: Double,
     val stackedDefendingDefense: Double,
     val stackedDefendingHealth: Double,
+    val dragonCombatActive: Boolean = false,
+    val stackedDragonAttack: Double = 0.0,
+    val stackedDragonDefense: Double = 0.0,
+    val stackedDragonHealth: Double = 0.0,
+    val stackedDragonDefendingAttack: Double = 0.0,
+    val stackedDragonDefendingDefense: Double = 0.0,
+    val stackedDragonDefendingHealth: Double = 0.0,
     val tierBasePower: Int,
     val rawTroopMarchPower: Long,
     val combatStatMultiplier: Double,
@@ -524,6 +611,25 @@ data class ParsedStatDraft(
     val enemyAttackReduction: Double? = null,
     val enemyDefenseReduction: Double? = null,
     val enemyHealthReduction: Double? = null,
+    val dragonLevel: Int? = null,
+    val dragonAttack: Double? = null,
+    val dragonDefense: Double? = null,
+    val dragonHealth: Double? = null,
+    val dragonAttackVsPlayer: Double? = null,
+    val dragonDefenseVsPlayer: Double? = null,
+    val dragonHealthVsPlayer: Double? = null,
+    val dragonMarchingAttackVsPlayer: Double? = null,
+    val dragonMarchingDefenseVsPlayer: Double? = null,
+    val dragonMarchingHealthVsPlayer: Double? = null,
+    val dragonAttackVsPlayerAtSop: Double? = null,
+    val dragonDefenseVsPlayerAtSop: Double? = null,
+    val dragonHealthVsPlayerAtSop: Double? = null,
+    val dragonDefenderAttack: Double? = null,
+    val dragonDefenderDefense: Double? = null,
+    val dragonDefenderHealth: Double? = null,
+    val dragonSopDefenderAttack: Double? = null,
+    val dragonSopDefenderDefense: Double? = null,
+    val dragonSopDefenderHealth: Double? = null,
     val fieldsExtractedCount: Int = 0
 )
 

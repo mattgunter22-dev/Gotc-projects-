@@ -127,4 +127,36 @@ class DiscordActivityBotServiceTest {
             assertFalse(next in preset.map { it.emoji })
         }
     }
+
+    @Test
+    fun buildDiscordPostContentIncludesUserMessageAndSlots() {
+        val slots = listOf(
+            ActivityTimeSlot("🟢", "Ready Now"),
+            ActivityTimeSlot("⚔️", "Rally Lead 20:00 UTC")
+        )
+        val content = configuredService.buildDiscordPostContent(
+            teamName = "OMEN",
+            allegianceTag = "OMEN",
+            cleanTitle = "Dragonstone SoP",
+            postMessage = "@everyone Drop shields at 19:50 UTC and port to Dragonstone!",
+            slots = slots,
+            postedByName = "Matt"
+        )
+        assertTrue(content.contains("Dragonstone SoP"))
+        assertTrue(content.contains("@everyone Drop shields at 19:50 UTC and port to Dragonstone!"))
+        assertTrue(content.contains("🟢  **Ready Now**"))
+        assertTrue(content.contains("⚔️  **Rally Lead 20:00 UTC**"))
+        assertTrue(content.length <= 2000)
+
+        // Very long post body still fits safely under Discord's 2000-character content limit
+        val hugeContent = configuredService.buildDiscordPostContent(
+            teamName = "OMEN",
+            allegianceTag = "OMEN",
+            cleanTitle = "Long Announcement",
+            postMessage = "A".repeat(2500),
+            slots = DiscordActivityBotService.PRESET_WAR_WINDOWS,
+            postedByName = "Matt"
+        )
+        assertTrue(hugeContent.length <= 2000)
+    }
 }
