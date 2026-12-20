@@ -202,8 +202,17 @@ class ScreenshotScannerService {
     }
 
     /**
-     * Merges wrapped 2-line GoT:C stat labels (e.g., "Ranged Attack While Marching vs." on line 1
-     * followed immediately by "Player at Seat of Power +510.25%" on line 2) into a single row.
+     * Merges wrapped 2-line and 3-line GoT:C stat labels into a single row regardless of
+     * whether the right-hand +XX.XXX% value horizontally aligns with line 1, line 2, or line 3.
+     *
+     * Examples handled:
+     * 1) Number on line 2:
+     *    "Ranged Attack While Marching vs." / "Player at Seat of Power +6,069.733%"
+     * 2) Number on line 1 + trailing continuation (common for "at Seat of Power"):
+     *    "Ranged Attack vs. Player at +2,304.8%" / "Seat of Power"
+     *    "Ranged Attack While Marching vs. Player +6,069.733%" / "at Seat of Power"
+     * 3) 3-line wrap with number on line 2 or line 3:
+     *    "Ranged Attack While" / "Marching vs. Player at +6,069.733%" / "Seat of Power"
      */
     private fun mergeWrappedStatRows(rows: List<ReconstructedRow>): List<String> {
         if (rows.isEmpty()) return emptyList()
@@ -212,25 +221,71 @@ class ScreenshotScannerService {
         while (i < rows.size) {
             val current = rows[i]
             val currentHasNum = TextStatParser.extractLastNumber(current.text) != null
-            val next = rows.getOrNull(i + 1)
-            if (!currentHasNum && next != null) {
-                val gap = next.top - current.bottom
-                val maxWrapGap = max(current.avgHeight, next.avgHeight) * 1.6f
-                val nextHasNum = TextStatParser.extractLastNumber(next.text) != null
-                val currentLooksLikeLabel = current.text.any { it.isLetter() } &&
-                    !current.text.contains("[") &&
-                    current.text.length in 3..55
-                if (currentLooksLikeLabel && nextHasNum && gap.toFloat() in -12f..maxWrapGap) {
-                    result += "${current.text} ${next.text}"
-                    i += 2
-                    continue
+            var mergedText = current.text
+            var lastRow = current
+            var nextIdx = i + 1
+
+            // Case A: Leading numberless label line(s) followed by the row carrying the value
+            if (!currentHasNum && isLeadingLabelFragment(current.text)) {
+                val next1 = rows.getOrNull(i + 1)
+                if (next1 != null) {
+                    val gap1 = (next1.top - current.bottom).toFloat()
+                    val maxGap1 = max(current.avgHeight, next1.avgHeight) * 1.75f
+                    val next1HasNum = TextStatParser.extractLastNumber(next1.text) != null
+                    if (next1HasNum && gap1 in -12f..maxGap1) {
+                        mergedText = "${current.text} ${next1.text}"
+                        lastRow = next1
+                        nextIdx = i + 2
+                    } else if (!next1HasNum && gap1 in -12f..maxGap1 &&
+                        !TextStatParser.isNewStatRowStart(next1.text, current.text)
+                    ) {
+                        val next2 = rows.getOrNull(i + 2)
+                        if (next2 != null) {
+                            val gap2 = (next2.top - next1.bottom).toFloat()
+                            val maxGap2 = max(next1.avgHeight, next2.avgHeight) * 1.75f
+                            val next2HasNum = TextStatParser.extractLastNumber(next2.text) != null
+                            if (next2HasNum && gap2 in -12f..maxGap2) {
+                                mergedText = "${current.text} ${next1.text} ${next2.text}"
+                                lastRow = next2
+                                nextIdx = i + 3
+                            }
+                        }
+                    }
                 }
             }
-            result += current.text
-            i++
+
+            // Case B: Merged/current row carries a number and is followed by 1..2 numberless
+            // wrapped continuation lines (e.g. "Seat of Power", "at Seat of Power", "of Power").
+            if (TextStatParser.extractLastNumber(mergedText) != null) {
+                var absorbed = 0
+                while (nextIdx < rows.size && absorbed < 2) {
+                    val candidate = rows[nextIdx]
+                    val gap = (candidate.top - lastRow.bottom).toFloat()
+                    val maxGap = max(lastRow.avgHeight, candidate.avgHeight) * 1.75f
+                    if (gap in -12f..maxGap &&
+                        TextStatParser.isTrailingLabelContinuation(mergedText, candidate.text)
+                    ) {
+                        mergedText = TextStatParser.insertContinuationBeforeTrailingNumber(
+                            mergedText,
+                            candidate.text
+                        )
+                        lastRow = candidate
+                        nextIdx++
+                        absorbed++
+                    } else {
+                        break
+                    }
+                }
+            }
+
+            result += mergedText
+            i = nextIdx
         }
         return result
     }
+
+    private fun isLeadingLabelFragment(text: String): Boolean =
+        text.any { it.isLetter() } && !text.contains("[") && text.length in 2..60
 
     /**
      * Inspects only the top header region of full GoT:C stat screenshots for

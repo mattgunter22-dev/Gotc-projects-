@@ -172,7 +172,6 @@ function makeMemberPayload(ownerUid, teamId = TEAM_ID) {
     defenderDefense: 710.5,
     defenderHealth: 690.25,
     extendedCombat: {
-      attackVsPlayerAtSop: 420.5,
       marchingAttackVsPlayerAtSop: 510.25,
       marchingDefenseVsPlayerAtSop: 315.0,
       marchingHealthVsPlayerAtSop: 340.75,
@@ -192,12 +191,7 @@ function makeMemberPayload(ownerUid, teamId = TEAM_ID) {
       defAttackVsPlayer: 740.0,
       defDefenseVsPlayer: 1295.4,
       defHealthVsPlayer: 1140.8,
-      sopDefenderAttack: 290.0,
-      sopDefenderDefense: 340.0,
-      sopDefenderHealth: 325.0,
-      enemyAttackReduction: 180.0,
-      enemyDefenseReduction: 140.0,
-      enemyHealthReduction: 165.0,
+      defAttackVsPlayerAtSop: 615.25,
       dragonLevel: 48,
       hasDragonGear: 1,
       trackDragonGrowth: 0,
@@ -216,9 +210,6 @@ function makeMemberPayload(ownerUid, teamId = TEAM_ID) {
       dragonDefenderAttack: 540.0,
       dragonDefenderDefense: 615.5,
       dragonDefenderHealth: 590.25,
-      dragonSopDefenderAttack: 330.0,
-      dragonSopDefenderDefense: 380.0,
-      dragonSopDefenderHealth: 365.0,
     },
     effectivePvpMarchSize: 178559,
     effectiveSopMarchSize: 189485,
@@ -733,7 +724,20 @@ test("Discord Activity Checks: War Leaders can post/sync roll calls while Submit
       })
   );
 
-  // Allow valid create & update with full 47-key extendedCombat (including Dragon PvP)
+  // Reject removed/obsolete extendedCombat keys (e.g. enemyAttackReduction)
+  await assertFails(
+    leaderDb
+      .collection("teams")
+      .doc(TEAM_ID)
+      .collection("members")
+      .doc("obsolete_key_member")
+      .set({
+        ...makeMemberPayload(MAIN_UID, TEAM_ID),
+        extendedCombat: { enemyAttackReduction: 210.0 },
+      })
+  );
+
+  // Allow valid create & update with full 38-key extendedCombat (including defAttackVsPlayerAtSop & Dragon PvP)
   const validMemberRef = leaderDb.collection("teams").doc(TEAM_ID).collection("members").doc(MAIN_UID);
   await assertSucceeds(validMemberRef.set(makeMemberPayload(MAIN_UID, TEAM_ID)));
   await assertSucceeds(
@@ -743,7 +747,7 @@ test("Discord Activity Checks: War Leaders can post/sync roll calls while Submit
         rallyAttack: 555.5,
         defBaseDefense: 1350.25,
         defDefenseVsPlayer: 1420.5,
-        enemyAttackReduction: 210.0,
+        defAttackVsPlayerAtSop: 2304.8,
         dragonLevel: 50,
         dragonAttackVsPlayer: 980.5,
         dragonDefenderDefense: 720.0,

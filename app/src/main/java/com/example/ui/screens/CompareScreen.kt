@@ -242,7 +242,6 @@ fun CompareScreen(
                     ComparePercentRow("Defense While Marching vs. Player", leftMember.marchingDefenseVsPlayer, rightMember.marchingDefenseVsPlayer)
                     ComparePercentRow("Health While Marching vs. Player", leftMember.marchingHealthVsPlayer, rightMember.marchingHealthVsPlayer)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ComparePercentRow("Attack vs. Player at Seat of Power", leftMember.attackVsPlayerAtSop, rightMember.attackVsPlayerAtSop)
                     ComparePercentRow("Attack While Marching vs. Player at SoP", leftMember.marchingAttackVsPlayerAtSop, rightMember.marchingAttackVsPlayerAtSop)
                     ComparePercentRow("Defense While Marching vs. Player at SoP", leftMember.marchingDefenseVsPlayerAtSop, rightMember.marchingDefenseVsPlayerAtSop)
                     ComparePercentRow("Health While Marching vs. Player at SoP", leftMember.marchingHealthVsPlayerAtSop, rightMember.marchingHealthVsPlayerAtSop)
@@ -291,20 +290,13 @@ fun CompareScreen(
                     ComparePercentRow("Defense vs. Player (Defense)", leftMember.defDefenseVsPlayer, rightMember.defDefenseVsPlayer)
                     ComparePercentRow("Health vs. Player (Defense)", leftMember.defHealthVsPlayer, rightMember.defHealthVsPlayer)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    ComparePercentRow("Attack vs. Player at Seat of Power", leftMember.defAttackVsPlayerAtSop, rightMember.defAttackVsPlayerAtSop)
                     ComparePercentRow("Defense vs. Player at Seat of Power", leftMember.defenseVsPlayerAtSop, rightMember.defenseVsPlayerAtSop)
                     ComparePercentRow("Health vs. Player at Seat of Power", leftMember.healthVsPlayerAtSop, rightMember.healthVsPlayerAtSop)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     ComparePercentRow("Defender Attack", leftMember.defenderAttack, rightMember.defenderAttack)
                     ComparePercentRow("Defender Defense", leftMember.defenderDefense, rightMember.defenderDefense)
                     ComparePercentRow("Defender Health", leftMember.defenderHealth, rightMember.defenderHealth)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ComparePercentRow("Attack While Defending Seat of Power", leftMember.sopDefenderAttack, rightMember.sopDefenderAttack)
-                    ComparePercentRow("Defense While Defending Seat of Power", leftMember.sopDefenderDefense, rightMember.sopDefenderDefense)
-                    ComparePercentRow("Health While Defending Seat of Power", leftMember.sopDefenderHealth, rightMember.sopDefenderHealth)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ComparePercentRow("Enemy Troop Attack Reduction vs. Player", leftMember.enemyAttackReduction, rightMember.enemyAttackReduction)
-                    ComparePercentRow("Enemy Troop Defense Reduction vs. Player", leftMember.enemyDefenseReduction, rightMember.enemyDefenseReduction)
-                    ComparePercentRow("Enemy Troop Health Reduction vs. Player", leftMember.enemyHealthReduction, rightMember.enemyHealthReduction)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     if (!leftMember.shouldShowDragonStats && !rightMember.shouldShowDragonStats) {
                         CompareRowVisual(
@@ -318,9 +310,6 @@ fun CompareScreen(
                         CompareDragonPercentRow("Dragon Defender Attack", leftMember.shouldShowDragonStats, leftMember.dragonDefenderAttack, rightMember.shouldShowDragonStats, rightMember.dragonDefenderAttack)
                         CompareDragonPercentRow("Dragon Defender Defense", leftMember.shouldShowDragonStats, leftMember.dragonDefenderDefense, rightMember.shouldShowDragonStats, rightMember.dragonDefenderDefense)
                         CompareDragonPercentRow("Dragon Defender Health", leftMember.shouldShowDragonStats, leftMember.dragonDefenderHealth, rightMember.shouldShowDragonStats, rightMember.dragonDefenderHealth)
-                        CompareDragonPercentRow("Dragon Attack Defending SoP", leftMember.shouldShowDragonStats, leftMember.dragonSopDefenderAttack, rightMember.shouldShowDragonStats, rightMember.dragonSopDefenderAttack)
-                        CompareDragonPercentRow("Dragon Defense Defending SoP", leftMember.shouldShowDragonStats, leftMember.dragonSopDefenderDefense, rightMember.shouldShowDragonStats, rightMember.dragonSopDefenderDefense)
-                        CompareDragonPercentRow("Dragon Health Defending SoP", leftMember.shouldShowDragonStats, leftMember.dragonSopDefenderHealth, rightMember.shouldShowDragonStats, rightMember.dragonSopDefenderHealth)
                     }
                 }
             }

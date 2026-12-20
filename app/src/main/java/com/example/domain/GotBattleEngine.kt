@@ -25,7 +25,7 @@ import kotlin.math.sqrt
  *    - Total Attack/Defense/Health Boost % = Base + vs. Player + Marcher + SoP Attack + Rally + Strategic Terrain + Counters
  *
  * 3. DEFENDING STAT STACKING (Area 3 Defense submissions ONLY):
- *    - Total Attack/Defense/Health Boost % = Defense Base + Defense vs. Player + SoP Hold + Defender + SoP Defend (+ Enemy Reductions)
+ *    - Total Attack/Defense/Health Boost % = Defense Base + Defense vs. Player + vs. Player at Seat of Power + Defender
  *
  * 4. COMBAT RESOLUTION & DAMAGE (Community Model):
  *    - Raw Outgoing Damage = Total Attack * Triangle Multiplier * Range Modifier
@@ -215,12 +215,9 @@ object GotBattleEngine {
                 profile.dragonMarchingHealthVsPlayer +
                 profile.dragonHealthVsPlayerAtSop
 
-        val stackedDragonDefendingAttack =
-            profile.dragonDefenderAttack + profile.dragonSopDefenderAttack
-        val stackedDragonDefendingDefense =
-            profile.dragonDefenderDefense + profile.dragonSopDefenderDefense
-        val stackedDragonDefendingHealth =
-            profile.dragonDefenderHealth + profile.dragonSopDefenderHealth
+        val stackedDragonDefendingAttack = profile.dragonDefenderAttack
+        val stackedDragonDefendingDefense = profile.dragonDefenderDefense
+        val stackedDragonDefendingHealth = profile.dragonDefenderHealth
 
         val appliedDragonAtk = if (dragonCombatActive) stackedDragonAttack else 0.0
         val appliedDragonDef = if (dragonCombatActive) stackedDragonDefense else 0.0
@@ -236,7 +233,6 @@ object GotBattleEngine {
             profile.troopAttack +
                 profile.troopAttackVsPlayer +
                 profile.marchingAttackVsPlayer +
-                profile.attackVsPlayerAtSop +
                 profile.marchingAttackVsPlayerAtSop +
                 profile.rallyAttack +
                 profile.attackVsStrategicTerrain +
@@ -269,8 +265,8 @@ object GotBattleEngine {
         val stackedDefendingAttack =
             profile.defBaseAttack +
                 profile.defAttackVsPlayer +
+                profile.defAttackVsPlayerAtSop +
                 profile.defenderAttack +
-                profile.sopDefenderAttack +
                 appliedDragonDefendAtk
 
         val stackedDefendingDefense =
@@ -278,7 +274,6 @@ object GotBattleEngine {
                 profile.defDefenseVsPlayer +
                 profile.defenseVsPlayerAtSop +
                 profile.defenderDefense +
-                profile.sopDefenderDefense +
                 appliedDragonDefendDef
 
         val stackedDefendingHealth =
@@ -286,7 +281,6 @@ object GotBattleEngine {
                 profile.defHealthVsPlayer +
                 profile.healthVsPlayerAtSop +
                 profile.defenderHealth +
-                profile.sopDefenderHealth +
                 appliedDragonDefendHp
 
         // =========================================================================
@@ -335,17 +329,14 @@ object GotBattleEngine {
             if (atkTroopCount <= 0.0) 0L
             else sqrt(attackRawOutgoingDamage * attackEffectiveSurvivability).roundToLong().coerceAtLeast(0L)
 
-        // Defense (Area 3 ONLY — includes Area 3 Enemy Combat Reductions in defense mitigation/resolution)
+        // Defense (Area 3 ONLY)
         val defenseRawOutgoingDamage = defTotalArmyAttack * triMult
-        val effectiveDefenseForMitigation = defEffDefPerTroop + profile.enemyAttackReduction
-        val defenseDamageTakenRatio = 100.0 / (100.0 + effectiveDefenseForMitigation)
+        val defenseDamageTakenRatio = 100.0 / (100.0 + defEffDefPerTroop)
         val defenseDamageMitigationPct = (1.0 - defenseDamageTakenRatio) * 100.0
         val defenseEffectiveSurvivability = defTotalArmyHealth / defenseDamageTakenRatio
-        val defenderDebuffCounterFactor =
-            1.0 + (profile.enemyDefenseReduction + profile.enemyHealthReduction) / 200.0
         val defendingEffectivePower =
             if (defTroopCount <= 0.0) 0L
-            else sqrt((defenseRawOutgoingDamage * defenderDebuffCounterFactor) * defenseEffectiveSurvivability)
+            else sqrt(defenseRawOutgoingDamage * defenseEffectiveSurvivability)
                 .roundToLong()
                 .coerceAtLeast(0L)
 
@@ -404,7 +395,7 @@ object GotBattleEngine {
     /**
      * Exact Section 4 head-to-head round combat resolution:
      * - Attacker uses ONLY Area 2 Attack stats vs Defender's troop type.
-     * - Defender uses ONLY Area 3 Defense stats (+ Enemy Reductions) vs Attacker's troop type.
+     * - Defender uses ONLY Area 3 Defense stats vs Attacker's troop type.
      */
     fun simulateCombatRound(
         attacker: PlayerStatProfile,
@@ -419,9 +410,7 @@ object GotBattleEngine {
         val atkRelation = counterRelation(attacker.troopEnum(), defenderTarget)
 
         // Attacker -> Defender
-        // Enemy Attack Reduction from Area 3 reduces incoming attacker damage proportionally
-        val atkReductionFactor = 100.0 / (100.0 + defender.enemyAttackReduction.coerceAtLeast(0.0))
-        val rawOutgoing = atkSummary.attackRawOutgoingDamage * atkReductionFactor
+        val rawOutgoing = atkSummary.attackRawOutgoingDamage
         val defMitigationFactor = 100.0 / (100.0 + defSummary.defenseEffectiveDefPerTroop)
         val mitigatedTakenByDefender = rawOutgoing * defMitigationFactor
         val defenderLosses = if (defSummary.defenseEffectiveHpPerTroop > 0.0) {
@@ -430,14 +419,10 @@ object GotBattleEngine {
 
         // Defender Counter -> Attacker
         val counterRaw = defSummary.defenseRawOutgoingDamage
-        val atkEffectiveDefReduced =
-            (atkSummary.attackEffectiveDefPerTroop * (100.0 / (100.0 + defender.enemyDefenseReduction.coerceAtLeast(0.0))))
-        val atkEffectiveHpReduced =
-            (atkSummary.attackEffectiveHpPerTroop * (100.0 / (100.0 + defender.enemyHealthReduction.coerceAtLeast(0.0))))
-        val atkMitigationFactor = 100.0 / (100.0 + atkEffectiveDefReduced)
+        val atkMitigationFactor = 100.0 / (100.0 + atkSummary.attackEffectiveDefPerTroop)
         val mitigatedTakenByAttacker = counterRaw * atkMitigationFactor
-        val attackerLosses = if (atkEffectiveHpReduced > 0.0) {
-            (mitigatedTakenByAttacker / atkEffectiveHpReduced).roundToLong().coerceAtLeast(0L)
+        val attackerLosses = if (atkSummary.attackEffectiveHpPerTroop > 0.0) {
+            (mitigatedTakenByAttacker / atkSummary.attackEffectiveHpPerTroop).roundToLong().coerceAtLeast(0L)
         } else 0L
 
         return CombatRoundResolution(
@@ -595,7 +580,7 @@ object GotBattleEngine {
             }
 
             if (missionMode == MissionMode.SOP_DEFENSE) {
-                append("Using Area 3 Defense submissions exclusively (Base Defense, vs. Player, SoP, Defender & Debuffs).")
+                append("Using Area 3 Defense submissions exclusively (Defense Loadout, vs. Player, vs. Player at SoP & Defender).")
             } else if (enemyTarget != EnemyTroopTarget.NONE && enemyTarget != EnemyTroopTarget.SIEGE) {
                 val strongCount = participantCalcs.count { it.counterAdvantage == CounterRelation.STRONG }
                 val weakCount = participantCalcs.count { it.counterAdvantage == CounterRelation.WEAK }

@@ -128,7 +128,6 @@ enum class StatScreenshotArea(
 }
 
 object ExtendedCombatKeys {
-    const val ATTACK_VS_PLAYER_AT_SOP = "attackVsPlayerAtSop"
     const val MARCHING_ATTACK_VS_PLAYER_AT_SOP = "marchingAttackVsPlayerAtSop"
     const val MARCHING_DEFENSE_VS_PLAYER_AT_SOP = "marchingDefenseVsPlayerAtSop"
     const val MARCHING_HEALTH_VS_PLAYER_AT_SOP = "marchingHealthVsPlayerAtSop"
@@ -148,12 +147,7 @@ object ExtendedCombatKeys {
     const val DEF_ATTACK_VS_PLAYER = "defAttackVsPlayer"
     const val DEF_DEFENSE_VS_PLAYER = "defDefenseVsPlayer"
     const val DEF_HEALTH_VS_PLAYER = "defHealthVsPlayer"
-    const val SOP_DEFENDER_ATTACK = "sopDefenderAttack"
-    const val SOP_DEFENDER_DEFENSE = "sopDefenderDefense"
-    const val SOP_DEFENDER_HEALTH = "sopDefenderHealth"
-    const val ENEMY_ATTACK_REDUCTION = "enemyAttackReduction"
-    const val ENEMY_DEFENSE_REDUCTION = "enemyDefenseReduction"
-    const val ENEMY_HEALTH_REDUCTION = "enemyHealthReduction"
+    const val DEF_ATTACK_VS_PLAYER_AT_SOP = "defAttackVsPlayerAtSop"
 
     // Dragon Profile & Conditional Visibility Flags (PvP active at Lv 42+ & Dragon Gear, or Growth Tracking)
     const val DRAGON_LEVEL = "dragonLevel"
@@ -178,12 +172,8 @@ object ExtendedCombatKeys {
     const val DRAGON_DEFENDER_ATTACK = "dragonDefenderAttack"
     const val DRAGON_DEFENDER_DEFENSE = "dragonDefenderDefense"
     const val DRAGON_DEFENDER_HEALTH = "dragonDefenderHealth"
-    const val DRAGON_SOP_DEFENDER_ATTACK = "dragonSopDefenderAttack"
-    const val DRAGON_SOP_DEFENDER_DEFENSE = "dragonSopDefenderDefense"
-    const val DRAGON_SOP_DEFENDER_HEALTH = "dragonSopDefenderHealth"
 
     val ALL: Set<String> = setOf(
-        ATTACK_VS_PLAYER_AT_SOP,
         MARCHING_ATTACK_VS_PLAYER_AT_SOP,
         MARCHING_DEFENSE_VS_PLAYER_AT_SOP,
         MARCHING_HEALTH_VS_PLAYER_AT_SOP,
@@ -203,12 +193,7 @@ object ExtendedCombatKeys {
         DEF_ATTACK_VS_PLAYER,
         DEF_DEFENSE_VS_PLAYER,
         DEF_HEALTH_VS_PLAYER,
-        SOP_DEFENDER_ATTACK,
-        SOP_DEFENDER_DEFENSE,
-        SOP_DEFENDER_HEALTH,
-        ENEMY_ATTACK_REDUCTION,
-        ENEMY_DEFENSE_REDUCTION,
-        ENEMY_HEALTH_REDUCTION,
+        DEF_ATTACK_VS_PLAYER_AT_SOP,
         DRAGON_LEVEL,
         HAS_DRAGON_GEAR,
         TRACK_DRAGON_GROWTH,
@@ -226,10 +211,7 @@ object ExtendedCombatKeys {
         DRAGON_HEALTH_VS_PLAYER_AT_SOP,
         DRAGON_DEFENDER_ATTACK,
         DRAGON_DEFENDER_DEFENSE,
-        DRAGON_DEFENDER_HEALTH,
-        DRAGON_SOP_DEFENDER_ATTACK,
-        DRAGON_SOP_DEFENDER_DEFENSE,
-        DRAGON_SOP_DEFENDER_HEALTH
+        DRAGON_DEFENDER_HEALTH
     )
 }
 
@@ -366,7 +348,6 @@ data class PlayerStatProfile(
 
     private fun ext(key: String): Double = (extendedCombat[key] ?: 0.0).coerceAtLeast(0.0)
 
-    @get:Exclude val attackVsPlayerAtSop: Double get() = ext(ExtendedCombatKeys.ATTACK_VS_PLAYER_AT_SOP)
     @get:Exclude val marchingAttackVsPlayerAtSop: Double get() = ext(ExtendedCombatKeys.MARCHING_ATTACK_VS_PLAYER_AT_SOP)
     @get:Exclude val marchingDefenseVsPlayerAtSop: Double get() = ext(ExtendedCombatKeys.MARCHING_DEFENSE_VS_PLAYER_AT_SOP)
     @get:Exclude val marchingHealthVsPlayerAtSop: Double get() = ext(ExtendedCombatKeys.MARCHING_HEALTH_VS_PLAYER_AT_SOP)
@@ -386,12 +367,7 @@ data class PlayerStatProfile(
     @get:Exclude val defAttackVsPlayer: Double get() = ext(ExtendedCombatKeys.DEF_ATTACK_VS_PLAYER)
     @get:Exclude val defDefenseVsPlayer: Double get() = ext(ExtendedCombatKeys.DEF_DEFENSE_VS_PLAYER)
     @get:Exclude val defHealthVsPlayer: Double get() = ext(ExtendedCombatKeys.DEF_HEALTH_VS_PLAYER)
-    @get:Exclude val sopDefenderAttack: Double get() = ext(ExtendedCombatKeys.SOP_DEFENDER_ATTACK)
-    @get:Exclude val sopDefenderDefense: Double get() = ext(ExtendedCombatKeys.SOP_DEFENDER_DEFENSE)
-    @get:Exclude val sopDefenderHealth: Double get() = ext(ExtendedCombatKeys.SOP_DEFENDER_HEALTH)
-    @get:Exclude val enemyAttackReduction: Double get() = ext(ExtendedCombatKeys.ENEMY_ATTACK_REDUCTION)
-    @get:Exclude val enemyDefenseReduction: Double get() = ext(ExtendedCombatKeys.ENEMY_DEFENSE_REDUCTION)
-    @get:Exclude val enemyHealthReduction: Double get() = ext(ExtendedCombatKeys.ENEMY_HEALTH_REDUCTION)
+    @get:Exclude val defAttackVsPlayerAtSop: Double get() = ext(ExtendedCombatKeys.DEF_ATTACK_VS_PLAYER_AT_SOP)
 
     // Dragon Profile & Conditional PvP Rules
     @get:Exclude val dragonLevel: Int get() = ext(ExtendedCombatKeys.DRAGON_LEVEL).toInt().coerceIn(0, 100)
@@ -420,9 +396,6 @@ data class PlayerStatProfile(
     @get:Exclude val dragonDefenderAttack: Double get() = ext(ExtendedCombatKeys.DRAGON_DEFENDER_ATTACK)
     @get:Exclude val dragonDefenderDefense: Double get() = ext(ExtendedCombatKeys.DRAGON_DEFENDER_DEFENSE)
     @get:Exclude val dragonDefenderHealth: Double get() = ext(ExtendedCombatKeys.DRAGON_DEFENDER_HEALTH)
-    @get:Exclude val dragonSopDefenderAttack: Double get() = ext(ExtendedCombatKeys.DRAGON_SOP_DEFENDER_ATTACK)
-    @get:Exclude val dragonSopDefenderDefense: Double get() = ext(ExtendedCombatKeys.DRAGON_SOP_DEFENDER_DEFENSE)
-    @get:Exclude val dragonSopDefenderHealth: Double get() = ext(ExtendedCombatKeys.DRAGON_SOP_DEFENDER_HEALTH)
 }
 
 @Keep
@@ -585,7 +558,6 @@ data class ParsedStatDraft(
     val defenderAttack: Double? = null,
     val defenderDefense: Double? = null,
     val defenderHealth: Double? = null,
-    val attackVsPlayerAtSop: Double? = null,
     val marchingAttackVsPlayerAtSop: Double? = null,
     val marchingDefenseVsPlayerAtSop: Double? = null,
     val marchingHealthVsPlayerAtSop: Double? = null,
@@ -605,12 +577,7 @@ data class ParsedStatDraft(
     val defAttackVsPlayer: Double? = null,
     val defDefenseVsPlayer: Double? = null,
     val defHealthVsPlayer: Double? = null,
-    val sopDefenderAttack: Double? = null,
-    val sopDefenderDefense: Double? = null,
-    val sopDefenderHealth: Double? = null,
-    val enemyAttackReduction: Double? = null,
-    val enemyDefenseReduction: Double? = null,
-    val enemyHealthReduction: Double? = null,
+    val defAttackVsPlayerAtSop: Double? = null,
     val dragonLevel: Int? = null,
     val dragonAttack: Double? = null,
     val dragonDefense: Double? = null,
@@ -627,9 +594,6 @@ data class ParsedStatDraft(
     val dragonDefenderAttack: Double? = null,
     val dragonDefenderDefense: Double? = null,
     val dragonDefenderHealth: Double? = null,
-    val dragonSopDefenderAttack: Double? = null,
-    val dragonSopDefenderDefense: Double? = null,
-    val dragonSopDefenderHealth: Double? = null,
     val fieldsExtractedCount: Int = 0
 )
 

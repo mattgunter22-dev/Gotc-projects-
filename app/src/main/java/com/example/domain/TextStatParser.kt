@@ -72,7 +72,6 @@ object TextStatParser {
         var marchingAttackVsPlayer: Double? = null
         var marchingDefenseVsPlayer: Double? = null
         var marchingHealthVsPlayer: Double? = null
-        var attackVsPlayerAtSop: Double? = null
         var marchingAttackVsPlayerAtSop: Double? = null
         var marchingDefenseVsPlayerAtSop: Double? = null
         var marchingHealthVsPlayerAtSop: Double? = null
@@ -102,17 +101,12 @@ object TextStatParser {
         var defDefenseVsPlayerSpecific = false
         var defHealthVsPlayerSpecific = false
 
+        var defAttackVsPlayerAtSop: Double? = null
         var defenseVsPlayerAtSop: Double? = null
         var healthVsPlayerAtSop: Double? = null
         var defenderAttack: Double? = null
         var defenderDefense: Double? = null
         var defenderHealth: Double? = null
-        var sopDefenderAttack: Double? = null
-        var sopDefenderDefense: Double? = null
-        var sopDefenderHealth: Double? = null
-        var enemyAttackReduction: Double? = null
-        var enemyDefenseReduction: Double? = null
-        var enemyHealthReduction: Double? = null
 
         // Dragon Level & Dragon PvP Stats (Area 2 Attack & Area 3 Defense)
         var dragonLevel: Int? = null
@@ -131,15 +125,13 @@ object TextStatParser {
         var dragonDefenderAttack: Double? = null
         var dragonDefenderDefense: Double? = null
         var dragonDefenderHealth: Double? = null
-        var dragonSopDefenderAttack: Double? = null
-        var dragonSopDefenderDefense: Double? = null
-        var dragonSopDefenderHealth: Double? = null
 
-        val lines = rawText
+        val normalizedLines = rawText
             .replace("\r\n", "\n")
             .split("\n")
             .map { normalizeOcrLine(it) }
             .filter { it.isNotEmpty() }
+        val lines = stitchWrappedTextLines(normalizedLines)
 
         for (line in lines) {
             val lower = line.lowercase()
@@ -188,11 +180,23 @@ object TextStatParser {
                 continue
             }
 
+            // Exclude Enemy Reduction / Debuff rows (not applied in GoT:C; prevents polluting troop stats)
+            if (lower.contains("enemy") || lower.contains("reduction")) {
+                continue
+            }
+
             val hasSop = lower.contains("at seat") ||
                 lower.contains("at sop") ||
                 lower.contains("seat of power") ||
                 lower.contains("seats of power") ||
+                lower.contains("seat of") ||
+                lower.contains("seats of") ||
+                lower.contains("of power") ||
+                lower.contains("s.o.p") ||
                 Regex("""\bsop\b""").containsMatchIn(lower)
+
+            val labelBeforeNum = stripTrailingNumber(lower)
+            val hasDanglingAt = endsWithDanglingSopConnector(labelBeforeNum)
 
             // Parse Dragon Level & Dragon PvP stats explicitly (before troop filtering!)
             if (lower.contains("dragon") || Regex("""\bdrag\b""").containsMatchIn(lower)) {
@@ -211,19 +215,8 @@ object TextStatParser {
                             val lvl = numVal.toInt()
                             if (lvl in 1..100) dragonLevel = lvl
                         }
-                        // Area 3: Dragon While Defending / Reinforcing Seat of Power
-                        (lower.contains("defending") || lower.contains("reinforc") || lower.contains("sop defend")) &&
-                            hasSop && hasAttackWord(lower) -> {
-                            dragonSopDefenderAttack = numVal.coerceAtLeast(0.0)
-                        }
-                        (lower.contains("defending") || lower.contains("reinforc") || lower.contains("sop defend")) &&
-                            hasSop && hasDefenseWord(lower) -> {
-                            dragonSopDefenderDefense = numVal.coerceAtLeast(0.0)
-                        }
-                        (lower.contains("defending") || lower.contains("reinforc") || lower.contains("sop defend")) &&
-                            hasSop && hasHealthWord(lower) -> {
-                            dragonSopDefenderHealth = numVal.coerceAtLeast(0.0)
-                        }
+                        // Ignore redundant "While Defending Seat of Power" dragon lines
+                        (lower.contains("while defending") || lower.contains("sop defend")) && hasSop -> Unit
                         // Area 3: Dragon Defender Attack / Defense / Health
                         lower.contains("defender") && hasAttackWord(lower) -> {
                             dragonDefenderAttack = numVal.coerceAtLeast(0.0)
@@ -245,23 +238,23 @@ object TextStatParser {
                             dragonHealthVsPlayerAtSop = numVal.coerceAtLeast(0.0)
                         }
                         // Area 2: Dragon Attack/Defense/Health While Marching vs. Player
-                        hasMarchingWord(lower) && hasAttackWord(lower) -> {
+                        hasMarchingWord(lower) && !hasSop && !hasDanglingAt && hasAttackWord(lower) -> {
                             dragonMarchingAttackVsPlayer = numVal.coerceAtLeast(0.0)
                         }
-                        hasMarchingWord(lower) && hasDefenseWord(lower) -> {
+                        hasMarchingWord(lower) && !hasSop && !hasDanglingAt && hasDefenseWord(lower) -> {
                             dragonMarchingDefenseVsPlayer = numVal.coerceAtLeast(0.0)
                         }
-                        hasMarchingWord(lower) && hasHealthWord(lower) -> {
+                        hasMarchingWord(lower) && !hasSop && !hasDanglingAt && hasHealthWord(lower) -> {
                             dragonMarchingHealthVsPlayer = numVal.coerceAtLeast(0.0)
                         }
                         // Area 2: Dragon Attack/Defense/Health vs. Player
-                        lower.contains("vs") && lower.contains("player") && hasAttackWord(lower) -> {
+                        lower.contains("vs") && lower.contains("player") && !hasSop && !hasDanglingAt && hasAttackWord(lower) -> {
                             dragonAttackVsPlayer = numVal.coerceAtLeast(0.0)
                         }
-                        lower.contains("vs") && lower.contains("player") && hasDefenseWord(lower) -> {
+                        lower.contains("vs") && lower.contains("player") && !hasSop && !hasDanglingAt && hasDefenseWord(lower) -> {
                             dragonDefenseVsPlayer = numVal.coerceAtLeast(0.0)
                         }
-                        lower.contains("vs") && lower.contains("player") && hasHealthWord(lower) -> {
+                        lower.contains("vs") && lower.contains("player") && !hasSop && !hasDanglingAt && hasHealthWord(lower) -> {
                             dragonHealthVsPlayer = numVal.coerceAtLeast(0.0)
                         }
                         // Area 2: Base Dragon Attack / Defense / Health
@@ -343,19 +336,6 @@ object TextStatParser {
                 }
 
                 // =============================================================
-                // AREA 3: ENEMY COMBAT REDUCTIONS / DEBUFFS
-                // =============================================================
-                lower.contains("enemy") && hasAttackWord(lower) -> {
-                    enemyAttackReduction = numVal.coerceAtLeast(0.0)
-                }
-                lower.contains("enemy") && hasDefenseWord(lower) -> {
-                    enemyDefenseReduction = numVal.coerceAtLeast(0.0)
-                }
-                lower.contains("enemy") && hasHealthWord(lower) -> {
-                    enemyHealthReduction = numVal.coerceAtLeast(0.0)
-                }
-
-                // =============================================================
                 // AREA 2: WHILE MARCHING VS. PLAYER AT SEAT OF POWER (SoP)
                 // =============================================================
                 hasMarchingWord(lower) && hasSop && hasAttackWord(lower) -> {
@@ -369,15 +349,16 @@ object TextStatParser {
                 }
 
                 // =============================================================
-                // AREA 2: WHILE MARCHING / MARCHER COMBAT STATS
+                // AREA 2: WHILE MARCHING / MARCHER COMBAT STATS (NON-SoP ONLY)
+                // Guarded against hasSop and truncated "vs. Player at" lines!
                 // =============================================================
-                hasMarchingWord(lower) && hasAttackWord(lower) -> {
+                hasMarchingWord(lower) && !hasSop && !hasTerrain && !hasDanglingAt && hasAttackWord(lower) -> {
                     marchingAttackVsPlayer = numVal.coerceAtLeast(0.0)
                 }
-                hasMarchingWord(lower) && hasDefenseWord(lower) -> {
+                hasMarchingWord(lower) && !hasSop && !hasTerrain && !hasDanglingAt && hasDefenseWord(lower) -> {
                     marchingDefenseVsPlayer = numVal.coerceAtLeast(0.0)
                 }
-                hasMarchingWord(lower) && hasHealthWord(lower) -> {
+                hasMarchingWord(lower) && !hasSop && !hasTerrain && !hasDanglingAt && hasHealthWord(lower) -> {
                     marchingHealthVsPlayer = numVal.coerceAtLeast(0.0)
                 }
 
@@ -407,27 +388,14 @@ object TextStatParser {
                     healthVsStrategicTerrain = numVal.coerceAtLeast(0.0)
                 }
 
-                // =============================================================
-                // AREA 3: DEFENDING / REINFORCING SEAT OF POWER (SoP)
-                // =============================================================
-                (lower.contains("reinforc") || lower.contains("defending") || lower.contains("sop defend")) &&
-                    hasSop && hasAttackWord(lower) -> {
-                    sopDefenderAttack = numVal.coerceAtLeast(0.0)
-                }
-                (lower.contains("reinforc") || lower.contains("defending") || lower.contains("sop defend")) &&
-                    hasSop && hasDefenseWord(lower) -> {
-                    sopDefenderDefense = numVal.coerceAtLeast(0.0)
-                }
-                (lower.contains("reinforc") || lower.contains("defending") || lower.contains("sop defend")) &&
-                    hasSop && hasHealthWord(lower) -> {
-                    sopDefenderHealth = numVal.coerceAtLeast(0.0)
-                }
+                // Ignore redundant "While Defending Seat of Power" lines so they never pollute SoP/Defender
+                (lower.contains("while defending") || lower.contains("sop defend")) && hasSop -> Unit
 
                 // =============================================================
-                // ATTACK / DEFENSE / HEALTH VS. PLAYER AT SEAT OF POWER (SoP)
+                // AREA 3: ATTACK / DEFENSE / HEALTH VS. PLAYER AT SEAT OF POWER (SoP)
                 // =============================================================
                 hasAttackWord(lower) && hasSop -> {
-                    attackVsPlayerAtSop = numVal.coerceAtLeast(0.0)
+                    defAttackVsPlayerAtSop = numVal.coerceAtLeast(0.0)
                 }
                 hasDefenseWord(lower) && hasSop -> {
                     defenseVsPlayerAtSop = numVal.coerceAtLeast(0.0)
@@ -492,9 +460,12 @@ object TextStatParser {
                 }
 
                 // =============================================================
-                // GENERAL VS. PLAYER (Routes to Area 3 Defense if area == DEFENSE, else Area 2 Attack)
+                // GENERAL VS. PLAYER (NON-SoP, NON-TERRAIN ONLY)
+                // Routes to Area 3 Defense if area == DEFENSE, else Area 2 Attack.
+                // Guarded against hasSop / hasTerrain / truncated "vs. Player at".
                 // =============================================================
-                hasAttackWord(lower) && lower.contains("vs") && lower.contains("player") -> {
+                hasAttackWord(lower) && lower.contains("vs") && lower.contains("player") &&
+                    !hasSop && !hasTerrain && !hasDanglingAt -> {
                     if (isDefenseArea) {
                         if (isSpecificToPreferred || !defAttackVsPlayerSpecific) {
                             defAttackVsPlayer = numVal.coerceAtLeast(0.0)
@@ -507,7 +478,8 @@ object TextStatParser {
                         }
                     }
                 }
-                hasDefenseWord(lower) && lower.contains("vs") && lower.contains("player") -> {
+                hasDefenseWord(lower) && lower.contains("vs") && lower.contains("player") &&
+                    !hasSop && !hasTerrain && !hasDanglingAt -> {
                     if (isDefenseArea) {
                         if (isSpecificToPreferred || !defDefenseVsPlayerSpecific) {
                             defDefenseVsPlayer = numVal.coerceAtLeast(0.0)
@@ -520,7 +492,8 @@ object TextStatParser {
                         }
                     }
                 }
-                hasHealthWord(lower) && lower.contains("vs") && lower.contains("player") -> {
+                hasHealthWord(lower) && lower.contains("vs") && lower.contains("player") &&
+                    !hasSop && !hasTerrain && !hasDanglingAt -> {
                     if (isDefenseArea) {
                         if (isSpecificToPreferred || !defHealthVsPlayerSpecific) {
                             defHealthVsPlayer = numVal.coerceAtLeast(0.0)
@@ -620,7 +593,6 @@ object TextStatParser {
             defenderAttack = defenderAttack,
             defenderDefense = defenderDefense,
             defenderHealth = defenderHealth,
-            attackVsPlayerAtSop = attackVsPlayerAtSop,
             marchingAttackVsPlayerAtSop = marchingAttackVsPlayerAtSop,
             marchingDefenseVsPlayerAtSop = marchingDefenseVsPlayerAtSop,
             marchingHealthVsPlayerAtSop = marchingHealthVsPlayerAtSop,
@@ -640,12 +612,7 @@ object TextStatParser {
             defAttackVsPlayer = defAttackVsPlayer,
             defDefenseVsPlayer = defDefenseVsPlayer,
             defHealthVsPlayer = defHealthVsPlayer,
-            sopDefenderAttack = sopDefenderAttack,
-            sopDefenderDefense = sopDefenderDefense,
-            sopDefenderHealth = sopDefenderHealth,
-            enemyAttackReduction = enemyAttackReduction,
-            enemyDefenseReduction = enemyDefenseReduction,
-            enemyHealthReduction = enemyHealthReduction,
+            defAttackVsPlayerAtSop = defAttackVsPlayerAtSop,
             dragonLevel = dragonLevel,
             dragonAttack = dragonAttack,
             dragonDefense = dragonDefense,
@@ -661,10 +628,7 @@ object TextStatParser {
             dragonHealthVsPlayerAtSop = dragonHealthVsPlayerAtSop,
             dragonDefenderAttack = dragonDefenderAttack,
             dragonDefenderDefense = dragonDefenderDefense,
-            dragonDefenderHealth = dragonDefenderHealth,
-            dragonSopDefenderAttack = dragonSopDefenderAttack,
-            dragonSopDefenderDefense = dragonSopDefenderDefense,
-            dragonSopDefenderHealth = dragonSopDefenderHealth
+            dragonDefenderHealth = dragonDefenderHealth
         )
 
         val scoped = if (area != null) filterForArea(area, rawDraft) else rawDraft
@@ -725,7 +689,6 @@ object TextStatParser {
                 marchingAttackVsPlayer = raw.marchingAttackVsPlayer,
                 marchingDefenseVsPlayer = raw.marchingDefenseVsPlayer,
                 marchingHealthVsPlayer = raw.marchingHealthVsPlayer,
-                attackVsPlayerAtSop = raw.attackVsPlayerAtSop,
                 marchingAttackVsPlayerAtSop = raw.marchingAttackVsPlayerAtSop,
                 marchingDefenseVsPlayerAtSop = raw.marchingDefenseVsPlayerAtSop,
                 marchingHealthVsPlayerAtSop = raw.marchingHealthVsPlayerAtSop,
@@ -762,23 +725,15 @@ object TextStatParser {
                 defAttackVsPlayer = raw.defAttackVsPlayer ?: raw.troopAttackVsPlayer,
                 defDefenseVsPlayer = raw.defDefenseVsPlayer ?: raw.troopDefenseVsPlayer,
                 defHealthVsPlayer = raw.defHealthVsPlayer ?: raw.troopHealthVsPlayer,
+                defAttackVsPlayerAtSop = raw.defAttackVsPlayerAtSop,
                 defenseVsPlayerAtSop = raw.defenseVsPlayerAtSop,
                 healthVsPlayerAtSop = raw.healthVsPlayerAtSop,
                 defenderAttack = raw.defenderAttack,
                 defenderDefense = raw.defenderDefense,
                 defenderHealth = raw.defenderHealth,
-                sopDefenderAttack = raw.sopDefenderAttack,
-                sopDefenderDefense = raw.sopDefenderDefense,
-                sopDefenderHealth = raw.sopDefenderHealth,
-                enemyAttackReduction = raw.enemyAttackReduction,
-                enemyDefenseReduction = raw.enemyDefenseReduction,
-                enemyHealthReduction = raw.enemyHealthReduction,
                 dragonDefenderAttack = raw.dragonDefenderAttack,
                 dragonDefenderDefense = raw.dragonDefenderDefense,
-                dragonDefenderHealth = raw.dragonDefenderHealth,
-                dragonSopDefenderAttack = raw.dragonSopDefenderAttack,
-                dragonSopDefenderDefense = raw.dragonSopDefenderDefense,
-                dragonSopDefenderHealth = raw.dragonSopDefenderHealth
+                dragonDefenderHealth = raw.dragonDefenderHealth
             )
         }
     }
@@ -824,7 +779,6 @@ object TextStatParser {
             defenderAttack = incoming.defenderAttack ?: base.defenderAttack,
             defenderDefense = incoming.defenderDefense ?: base.defenderDefense,
             defenderHealth = incoming.defenderHealth ?: base.defenderHealth,
-            attackVsPlayerAtSop = incoming.attackVsPlayerAtSop ?: base.attackVsPlayerAtSop,
             marchingAttackVsPlayerAtSop = incoming.marchingAttackVsPlayerAtSop ?: base.marchingAttackVsPlayerAtSop,
             marchingDefenseVsPlayerAtSop = incoming.marchingDefenseVsPlayerAtSop ?: base.marchingDefenseVsPlayerAtSop,
             marchingHealthVsPlayerAtSop = incoming.marchingHealthVsPlayerAtSop ?: base.marchingHealthVsPlayerAtSop,
@@ -844,12 +798,7 @@ object TextStatParser {
             defAttackVsPlayer = incoming.defAttackVsPlayer ?: base.defAttackVsPlayer,
             defDefenseVsPlayer = incoming.defDefenseVsPlayer ?: base.defDefenseVsPlayer,
             defHealthVsPlayer = incoming.defHealthVsPlayer ?: base.defHealthVsPlayer,
-            sopDefenderAttack = incoming.sopDefenderAttack ?: base.sopDefenderAttack,
-            sopDefenderDefense = incoming.sopDefenderDefense ?: base.sopDefenderDefense,
-            sopDefenderHealth = incoming.sopDefenderHealth ?: base.sopDefenderHealth,
-            enemyAttackReduction = incoming.enemyAttackReduction ?: base.enemyAttackReduction,
-            enemyDefenseReduction = incoming.enemyDefenseReduction ?: base.enemyDefenseReduction,
-            enemyHealthReduction = incoming.enemyHealthReduction ?: base.enemyHealthReduction,
+            defAttackVsPlayerAtSop = incoming.defAttackVsPlayerAtSop ?: base.defAttackVsPlayerAtSop,
             dragonLevel = incoming.dragonLevel ?: base.dragonLevel,
             dragonAttack = incoming.dragonAttack ?: base.dragonAttack,
             dragonDefense = incoming.dragonDefense ?: base.dragonDefense,
@@ -865,10 +814,7 @@ object TextStatParser {
             dragonHealthVsPlayerAtSop = incoming.dragonHealthVsPlayerAtSop ?: base.dragonHealthVsPlayerAtSop,
             dragonDefenderAttack = incoming.dragonDefenderAttack ?: base.dragonDefenderAttack,
             dragonDefenderDefense = incoming.dragonDefenderDefense ?: base.dragonDefenderDefense,
-            dragonDefenderHealth = incoming.dragonDefenderHealth ?: base.dragonDefenderHealth,
-            dragonSopDefenderAttack = incoming.dragonSopDefenderAttack ?: base.dragonSopDefenderAttack,
-            dragonSopDefenderDefense = incoming.dragonSopDefenderDefense ?: base.dragonSopDefenderDefense,
-            dragonSopDefenderHealth = incoming.dragonSopDefenderHealth ?: base.dragonSopDefenderHealth
+            dragonDefenderHealth = incoming.dragonDefenderHealth ?: base.dragonDefenderHealth
         )
         return merged.copy(fieldsExtractedCount = countPopulatedFields(merged))
     }
@@ -885,24 +831,163 @@ object TextStatParser {
             d.attackVsInfantry, d.attackVsRanged, d.attackVsCavalry, d.attackVsSiege,
             d.defenseVsInfantry, d.defenseVsRanged, d.defenseVsCavalry, d.defenseVsSiege,
             d.marchingAttackVsPlayer, d.marchingDefenseVsPlayer, d.marchingHealthVsPlayer,
-            d.defenseVsPlayerAtSop, d.healthVsPlayerAtSop,
+            d.defAttackVsPlayerAtSop, d.defenseVsPlayerAtSop, d.healthVsPlayerAtSop,
             d.defenderAttack, d.defenderDefense, d.defenderHealth,
-            d.attackVsPlayerAtSop, d.marchingAttackVsPlayerAtSop, d.marchingDefenseVsPlayerAtSop,
+            d.marchingAttackVsPlayerAtSop, d.marchingDefenseVsPlayerAtSop,
             d.marchingHealthVsPlayerAtSop, d.rallyAttack, d.rallyDefense, d.rallyHealth,
             d.attackVsStrategicTerrain, d.defenseVsStrategicTerrain, d.healthVsStrategicTerrain,
             d.healthVsInfantry, d.healthVsRanged, d.healthVsCavalry, d.healthVsSiege,
             d.defBaseAttack, d.defBaseDefense, d.defBaseHealth,
             d.defAttackVsPlayer, d.defDefenseVsPlayer, d.defHealthVsPlayer,
-            d.sopDefenderAttack, d.sopDefenderDefense, d.sopDefenderHealth,
-            d.enemyAttackReduction, d.enemyDefenseReduction, d.enemyHealthReduction,
             d.dragonLevel, d.dragonAttack, d.dragonDefense, d.dragonHealth,
             d.dragonAttackVsPlayer, d.dragonDefenseVsPlayer, d.dragonHealthVsPlayer,
             d.dragonMarchingAttackVsPlayer, d.dragonMarchingDefenseVsPlayer, d.dragonMarchingHealthVsPlayer,
             d.dragonAttackVsPlayerAtSop, d.dragonDefenseVsPlayerAtSop, d.dragonHealthVsPlayerAtSop,
-            d.dragonDefenderAttack, d.dragonDefenderDefense, d.dragonDefenderHealth,
-            d.dragonSopDefenderAttack, d.dragonSopDefenderDefense, d.dragonSopDefenderHealth
+            d.dragonDefenderAttack, d.dragonDefenderDefense, d.dragonDefenderHealth
         ).count { it != null }
     }
+
+    /**
+     * Pre-pass for pasted multi-line text or OCR output: stitches wrapped 2-line and 3-line
+     * GoT:C stat labels (both when the value sits on line 1 and when it sits on line 2/3).
+     */
+    internal fun stitchWrappedTextLines(lines: List<String>): List<String> {
+        if (lines.size <= 1) return lines
+        val result = mutableListOf<String>()
+        var i = 0
+        while (i < lines.size) {
+            var current = lines[i]
+            val currentHasNum = extractLastNumber(current) != null
+            var nextIdx = i + 1
+
+            // Leading numberless label fragment(s) followed by the numeric line
+            if (!currentHasNum && current.any { it.isLetter() } && !current.contains("[") && current.length in 2..60) {
+                val next1 = lines.getOrNull(i + 1)
+                if (next1 != null) {
+                    val next1HasNum = extractLastNumber(next1) != null
+                    if (next1HasNum && !isNewStatRowStart(next1, current)) {
+                        current = "$current $next1"
+                        nextIdx = i + 2
+                    } else if (!next1HasNum && !isNewStatRowStart(next1, current)) {
+                        val next2 = lines.getOrNull(i + 2)
+                        if (next2 != null && extractLastNumber(next2) != null && !isNewStatRowStart(next2, "$current $next1")) {
+                            current = "$current $next1 $next2"
+                            nextIdx = i + 3
+                        }
+                    }
+                }
+            }
+
+            // Trailing numberless continuation line(s) (e.g., "Seat of Power", "at Seat of Power")
+            if (extractLastNumber(current) != null) {
+                var absorbed = 0
+                while (nextIdx < lines.size && absorbed < 2) {
+                    val candidate = lines[nextIdx]
+                    if (isTrailingLabelContinuation(current, candidate)) {
+                        current = insertContinuationBeforeTrailingNumber(current, candidate)
+                        nextIdx++
+                        absorbed++
+                    } else {
+                        break
+                    }
+                }
+            }
+
+            result += normalizeOcrLine(current)
+            i = nextIdx
+        }
+        return result
+    }
+
+    private val newStatRowStartRegex = Regex(
+        """(?i)^(?:infantry|ranged|cavalry|siege|dragon|drag\b|defender|rally|march\s+size|march\s+slot|single\s+march|percent\s+increase|reinforcement|troop\s+|enemy|keep\b|account\s+power|power\b)"""
+    )
+    private val sectionHeaderWords = setOf(
+        "combat", "offense", "defense", "defence", "stats", "general",
+        "marches", "capacities", "dragon", "troops", "boosts", "details", "summary"
+    )
+    private val danglingConnectorRegex = Regex(
+        """(?i)\b(?:at|of|vs\.?|while|seat|seats|strategic|player's|owned|own|reinforcing|defending|marching|to|increase)\s*$"""
+    )
+    private val danglingSopConnectorRegex = Regex(
+        """(?i)\b(?:at|seat|seats)\s*$"""
+    )
+
+    internal fun isNewStatRowStart(candidate: String, previousLabel: String): Boolean {
+        val trimmed = candidate.trim()
+        if (trimmed.isEmpty()) return false
+        if (trimmed.startsWith("[")) return true
+        val lower = trimmed.lowercase()
+        if (newStatRowStartRegex.containsMatchIn(lower)) return true
+        val prevLower = previousLabel.lowercase()
+        val prevHasMetric = hasAttackWord(prevLower) || hasDefenseWord(prevLower) || hasHealthWord(prevLower)
+        val candHasMetric = hasAttackWord(lower) || hasDefenseWord(lower) || hasHealthWord(lower)
+        return prevHasMetric && candHasMetric
+    }
+
+    internal fun isTrailingLabelContinuation(currentWithNum: String, candidate: String): Boolean {
+        val trimmed = candidate.trim()
+        if (trimmed.length !in 2..55) return false
+        if (!trimmed.any { it.isLetter() }) return false
+        if (extractLastNumber(trimmed) != null) return false
+        val lower = trimmed.lowercase()
+        if (lower in sectionHeaderWords) return false
+
+        val labelBeforeNum = stripTrailingNumber(currentWithNum)
+        if (!labelBeforeNum.any { it.isLetter() }) return false
+        if (isNewStatRowStart(trimmed, labelBeforeNum)) return false
+
+        val hasKnownTailPhrase =
+            lower.contains("seat of power") ||
+                lower.contains("seats of power") ||
+                lower.contains("seat of") ||
+                lower.contains("seats of") ||
+                lower.contains("of power") ||
+                lower.contains("at seat") ||
+                lower.contains("at sop") ||
+                lower.contains("s.o.p") ||
+                lower.contains("strategic terrain") ||
+                lower.contains("at strategic") ||
+                lower.contains("terrain") ||
+                lower.contains("player at seat") ||
+                lower.contains("player at strategic") ||
+                lower.contains("player owned") ||
+                lower.contains("own seat") ||
+                lower.contains("owned seat") ||
+                lower.contains("vs. player") ||
+                lower.contains("vs player") ||
+                lower.contains("player's infantry") ||
+                lower.contains("player's ranged") ||
+                lower.contains("player's cavalry") ||
+                lower.contains("player's siege") ||
+                lower.contains("maximum march size") ||
+                lower.contains("max march size") ||
+                lower.contains("of rally") ||
+                lower.contains("while marching") ||
+                lower.contains("while defending") ||
+                lower.contains("while reinforcing")
+
+        if (hasKnownTailPhrase) return true
+        if (trimmed.first().isLowerCase()) return true
+        if (danglingConnectorRegex.containsMatchIn(labelBeforeNum.trim())) return true
+        return false
+    }
+
+    internal fun insertContinuationBeforeTrailingNumber(lineWithNum: String, continuation: String): String {
+        val lastMatch = numberRegex.findAll(lineWithNum).lastOrNull()
+            ?: return normalizeOcrLine("$lineWithNum $continuation")
+        val before = lineWithNum.substring(0, lastMatch.range.first).trimEnd()
+        val numPart = lineWithNum.substring(lastMatch.range.first).trim()
+        return normalizeOcrLine("$before ${continuation.trim()} $numPart")
+    }
+
+    private fun stripTrailingNumber(line: String): String {
+        val lastMatch = numberRegex.findAll(line).lastOrNull() ?: return line
+        return line.substring(0, lastMatch.range.first).trim()
+    }
+
+    private fun endsWithDanglingSopConnector(labelBeforeNum: String): Boolean =
+        danglingSopConnectorRegex.containsMatchIn(labelBeforeNum.trim())
 
     private fun normalizeOcrLine(line: String): String {
         return line

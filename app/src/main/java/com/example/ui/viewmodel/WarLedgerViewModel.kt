@@ -127,7 +127,6 @@ data class StatFormState(
     val defenderHealth: String = "",
 
     // Section 5: Extended GoT:C Combat Stats (Attack, Defense, Health — NO Creature Combat)
-    val attackVsPlayerAtSop: String = "",
     val marchingAttackVsPlayerAtSop: String = "",
     val marchingDefenseVsPlayerAtSop: String = "",
     val marchingHealthVsPlayerAtSop: String = "",
@@ -147,12 +146,7 @@ data class StatFormState(
     val defAttackVsPlayer: String = "",
     val defDefenseVsPlayer: String = "",
     val defHealthVsPlayer: String = "",
-    val sopDefenderAttack: String = "",
-    val sopDefenderDefense: String = "",
-    val sopDefenderHealth: String = "",
-    val enemyAttackReduction: String = "",
-    val enemyDefenseReduction: String = "",
-    val enemyHealthReduction: String = "",
+    val defAttackVsPlayerAtSop: String = "",
 
     // Dragon Level & Conditional PvP Flags (Rule 1: Lv 42+ & Dragon Gear, Rule 2: Track Growth; else 1-line N/A)
     val dragonLevel: String = "",
@@ -177,9 +171,6 @@ data class StatFormState(
     val dragonDefenderAttack: String = "",
     val dragonDefenderDefense: String = "",
     val dragonDefenderHealth: String = "",
-    val dragonSopDefenderAttack: String = "",
-    val dragonSopDefenderDefense: String = "",
-    val dragonSopDefenderHealth: String = "",
 
     // Required 3 screenshots per area (Capacities, Attack, Defense = 9 total)
     val capacityScreenshots: List<Uri?> = listOf(null, null, null),
@@ -262,7 +253,6 @@ data class StatFormState(
                     val v = parseDouble(rawStr, 0.0)
                     if (v > 0.0) put(key, v)
                 }
-                putIfPos(ExtendedCombatKeys.ATTACK_VS_PLAYER_AT_SOP, attackVsPlayerAtSop)
                 putIfPos(ExtendedCombatKeys.MARCHING_ATTACK_VS_PLAYER_AT_SOP, marchingAttackVsPlayerAtSop)
                 putIfPos(ExtendedCombatKeys.MARCHING_DEFENSE_VS_PLAYER_AT_SOP, marchingDefenseVsPlayerAtSop)
                 putIfPos(ExtendedCombatKeys.MARCHING_HEALTH_VS_PLAYER_AT_SOP, marchingHealthVsPlayerAtSop)
@@ -282,12 +272,7 @@ data class StatFormState(
                 putIfPos(ExtendedCombatKeys.DEF_ATTACK_VS_PLAYER, defAttackVsPlayer)
                 putIfPos(ExtendedCombatKeys.DEF_DEFENSE_VS_PLAYER, defDefenseVsPlayer)
                 putIfPos(ExtendedCombatKeys.DEF_HEALTH_VS_PLAYER, defHealthVsPlayer)
-                putIfPos(ExtendedCombatKeys.SOP_DEFENDER_ATTACK, sopDefenderAttack)
-                putIfPos(ExtendedCombatKeys.SOP_DEFENDER_DEFENSE, sopDefenderDefense)
-                putIfPos(ExtendedCombatKeys.SOP_DEFENDER_HEALTH, sopDefenderHealth)
-                putIfPos(ExtendedCombatKeys.ENEMY_ATTACK_REDUCTION, enemyAttackReduction)
-                putIfPos(ExtendedCombatKeys.ENEMY_DEFENSE_REDUCTION, enemyDefenseReduction)
-                putIfPos(ExtendedCombatKeys.ENEMY_HEALTH_REDUCTION, enemyHealthReduction)
+                putIfPos(ExtendedCombatKeys.DEF_ATTACK_VS_PLAYER_AT_SOP, defAttackVsPlayerAtSop)
 
                 val dLvl = parsedDragonLevel
                 if (dLvl > 0) put(ExtendedCombatKeys.DRAGON_LEVEL, dLvl.toDouble())
@@ -309,9 +294,6 @@ data class StatFormState(
                     putIfPos(ExtendedCombatKeys.DRAGON_DEFENDER_ATTACK, dragonDefenderAttack)
                     putIfPos(ExtendedCombatKeys.DRAGON_DEFENDER_DEFENSE, dragonDefenderDefense)
                     putIfPos(ExtendedCombatKeys.DRAGON_DEFENDER_HEALTH, dragonDefenderHealth)
-                    putIfPos(ExtendedCombatKeys.DRAGON_SOP_DEFENDER_ATTACK, dragonSopDefenderAttack)
-                    putIfPos(ExtendedCombatKeys.DRAGON_SOP_DEFENDER_DEFENSE, dragonSopDefenderDefense)
-                    putIfPos(ExtendedCombatKeys.DRAGON_SOP_DEFENDER_HEALTH, dragonSopDefenderHealth)
                 }
             }
         )
@@ -358,7 +340,6 @@ data class StatFormState(
         defenderAttack = draft.defenderAttack?.let(::fmtDecimal) ?: defenderAttack,
         defenderDefense = draft.defenderDefense?.let(::fmtDecimal) ?: defenderDefense,
         defenderHealth = draft.defenderHealth?.let(::fmtDecimal) ?: defenderHealth,
-        attackVsPlayerAtSop = draft.attackVsPlayerAtSop?.let(::fmtDecimal) ?: attackVsPlayerAtSop,
         marchingAttackVsPlayerAtSop = draft.marchingAttackVsPlayerAtSop?.let(::fmtDecimal) ?: marchingAttackVsPlayerAtSop,
         marchingDefenseVsPlayerAtSop = draft.marchingDefenseVsPlayerAtSop?.let(::fmtDecimal) ?: marchingDefenseVsPlayerAtSop,
         marchingHealthVsPlayerAtSop = draft.marchingHealthVsPlayerAtSop?.let(::fmtDecimal) ?: marchingHealthVsPlayerAtSop,
@@ -378,12 +359,7 @@ data class StatFormState(
         defAttackVsPlayer = draft.defAttackVsPlayer?.let(::fmtDecimal) ?: defAttackVsPlayer,
         defDefenseVsPlayer = draft.defDefenseVsPlayer?.let(::fmtDecimal) ?: defDefenseVsPlayer,
         defHealthVsPlayer = draft.defHealthVsPlayer?.let(::fmtDecimal) ?: defHealthVsPlayer,
-        sopDefenderAttack = draft.sopDefenderAttack?.let(::fmtDecimal) ?: sopDefenderAttack,
-        sopDefenderDefense = draft.sopDefenderDefense?.let(::fmtDecimal) ?: sopDefenderDefense,
-        sopDefenderHealth = draft.sopDefenderHealth?.let(::fmtDecimal) ?: sopDefenderHealth,
-        enemyAttackReduction = draft.enemyAttackReduction?.let(::fmtDecimal) ?: enemyAttackReduction,
-        enemyDefenseReduction = draft.enemyDefenseReduction?.let(::fmtDecimal) ?: enemyDefenseReduction,
-        enemyHealthReduction = draft.enemyHealthReduction?.let(::fmtDecimal) ?: enemyHealthReduction,
+        defAttackVsPlayerAtSop = draft.defAttackVsPlayerAtSop?.let(::fmtDecimal) ?: defAttackVsPlayerAtSop,
         dragonLevel = draft.dragonLevel?.toString() ?: dragonLevel,
         dragonAttack = draft.dragonAttack?.let(::fmtDecimal) ?: dragonAttack,
         dragonDefense = draft.dragonDefense?.let(::fmtDecimal) ?: dragonDefense,
@@ -399,10 +375,7 @@ data class StatFormState(
         dragonHealthVsPlayerAtSop = draft.dragonHealthVsPlayerAtSop?.let(::fmtDecimal) ?: dragonHealthVsPlayerAtSop,
         dragonDefenderAttack = draft.dragonDefenderAttack?.let(::fmtDecimal) ?: dragonDefenderAttack,
         dragonDefenderDefense = draft.dragonDefenderDefense?.let(::fmtDecimal) ?: dragonDefenderDefense,
-        dragonDefenderHealth = draft.dragonDefenderHealth?.let(::fmtDecimal) ?: dragonDefenderHealth,
-        dragonSopDefenderAttack = draft.dragonSopDefenderAttack?.let(::fmtDecimal) ?: dragonSopDefenderAttack,
-        dragonSopDefenderDefense = draft.dragonSopDefenderDefense?.let(::fmtDecimal) ?: dragonSopDefenderDefense,
-        dragonSopDefenderHealth = draft.dragonSopDefenderHealth?.let(::fmtDecimal) ?: dragonSopDefenderHealth
+        dragonDefenderHealth = draft.dragonDefenderHealth?.let(::fmtDecimal) ?: dragonDefenderHealth
     )
 
     companion object {
@@ -450,7 +423,6 @@ data class StatFormState(
             defenderAttack = nonZeroDouble(p.defenderAttack),
             defenderDefense = nonZeroDouble(p.defenderDefense),
             defenderHealth = nonZeroDouble(p.defenderHealth),
-            attackVsPlayerAtSop = nonZeroDouble(p.attackVsPlayerAtSop),
             marchingAttackVsPlayerAtSop = nonZeroDouble(p.marchingAttackVsPlayerAtSop),
             marchingDefenseVsPlayerAtSop = nonZeroDouble(p.marchingDefenseVsPlayerAtSop),
             marchingHealthVsPlayerAtSop = nonZeroDouble(p.marchingHealthVsPlayerAtSop),
@@ -470,12 +442,7 @@ data class StatFormState(
             defAttackVsPlayer = nonZeroDouble(p.defAttackVsPlayer),
             defDefenseVsPlayer = nonZeroDouble(p.defDefenseVsPlayer),
             defHealthVsPlayer = nonZeroDouble(p.defHealthVsPlayer),
-            sopDefenderAttack = nonZeroDouble(p.sopDefenderAttack),
-            sopDefenderDefense = nonZeroDouble(p.sopDefenderDefense),
-            sopDefenderHealth = nonZeroDouble(p.sopDefenderHealth),
-            enemyAttackReduction = nonZeroDouble(p.enemyAttackReduction),
-            enemyDefenseReduction = nonZeroDouble(p.enemyDefenseReduction),
-            enemyHealthReduction = nonZeroDouble(p.enemyHealthReduction),
+            defAttackVsPlayerAtSop = nonZeroDouble(p.defAttackVsPlayerAtSop),
             dragonLevel = if (p.dragonLevel > 0) p.dragonLevel.toString() else "",
             hasDragonGear = p.hasDragonGear,
             trackDragonGrowth = p.trackDragonGrowth,
@@ -493,10 +460,7 @@ data class StatFormState(
             dragonHealthVsPlayerAtSop = nonZeroDouble(p.dragonHealthVsPlayerAtSop),
             dragonDefenderAttack = nonZeroDouble(p.dragonDefenderAttack),
             dragonDefenderDefense = nonZeroDouble(p.dragonDefenderDefense),
-            dragonDefenderHealth = nonZeroDouble(p.dragonDefenderHealth),
-            dragonSopDefenderAttack = nonZeroDouble(p.dragonSopDefenderAttack),
-            dragonSopDefenderDefense = nonZeroDouble(p.dragonSopDefenderDefense),
-            dragonSopDefenderHealth = nonZeroDouble(p.dragonSopDefenderHealth)
+            dragonDefenderHealth = nonZeroDouble(p.dragonDefenderHealth)
         )
 
         private fun nonZeroLong(v: Long): String = if (v > 0L) v.toString() else ""

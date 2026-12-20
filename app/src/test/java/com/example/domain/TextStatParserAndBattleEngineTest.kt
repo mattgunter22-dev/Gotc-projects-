@@ -96,12 +96,14 @@ class TextStatParserAndBattleEngineTest {
             Ranged Attack vs. Player +740.0%
             Ranged Defense vs. Player +1,295.4%
             Ranged Health vs. Player +1,140.8%
+            Ranged Attack vs. Player at Seat of Power +615.25%
             Defense vs. Player at Seat of Power +920.5%
             Health vs. Player at Seat of Power +875.25%
             Defender Attack +23.78%
             Defender Defense +88.584%
             Defender Health +117.208%
             Enemy Attack Reduction +180.0%
+            Ranged Attack While Defending Seat of Power +290.0%
             Ranged Rally Attack +999.0%
         """.trimIndent()
 
@@ -112,8 +114,9 @@ class TextStatParserAndBattleEngineTest {
         assertEquals(740.0, defDraft.defAttackVsPlayer ?: -1.0, 0.001)
         assertEquals(1295.4, defDraft.defDefenseVsPlayer ?: -1.0, 0.001)
         assertEquals(1140.8, defDraft.defHealthVsPlayer ?: -1.0, 0.001)
+        assertEquals(615.25, defDraft.defAttackVsPlayerAtSop ?: -1.0, 0.001)
         assertEquals(920.5, defDraft.defenseVsPlayerAtSop ?: -1.0, 0.001)
-        assertEquals(180.0, defDraft.enemyAttackReduction ?: -1.0, 0.001)
+        assertEquals(875.25, defDraft.healthVsPlayerAtSop ?: -1.0, 0.001)
         // Attack-only fields MUST stay null in Area 3
         assertNull(defDraft.troopAttack)
         assertNull(defDraft.rallyAttack)
@@ -310,8 +313,6 @@ class TextStatParserAndBattleEngineTest {
             Dragon Defender Defense +615.5%
             Dragon Defender Health +590.25%
             Dragon Attack While Defending Seat of Power +330.0%
-            Dragon Defense While Defending Seat of Power +380.0%
-            Dragon Health While Defending Seat of Power +365.0%
             Dragon Attack vs. Player +810.0%
         """.trimIndent()
 
@@ -320,9 +321,6 @@ class TextStatParserAndBattleEngineTest {
         assertEquals(540.0, defDraft.dragonDefenderAttack ?: -1.0, 0.001)
         assertEquals(615.5, defDraft.dragonDefenderDefense ?: -1.0, 0.001)
         assertEquals(590.25, defDraft.dragonDefenderHealth ?: -1.0, 0.001)
-        assertEquals(330.0, defDraft.dragonSopDefenderAttack ?: -1.0, 0.001)
-        assertEquals(380.0, defDraft.dragonSopDefenderDefense ?: -1.0, 0.001)
-        assertEquals(365.0, defDraft.dragonSopDefenderHealth ?: -1.0, 0.001)
         // Dragon Attack stat in Area 3 MUST be filtered out
         assertNull(defDraft.dragonAttackVsPlayer)
     }
@@ -385,6 +383,110 @@ class TextStatParserAndBattleEngineTest {
         assertTrue(!growthCalc.dragonCombatActive)
         assertEquals(1000.0, growthCalc.stackedMarchingAttack, 0.001)
         assertEquals(1000.0, growthCalc.stackedDefendingDefense, 0.001)
+    }
+
+    @Test
+    fun separatesWrappedVsPlayerAndVsPlayerAtSeatOfPowerInDefenseArea() {
+        val defOcr = """
+            Ranged Attack +860.023%
+            Ranged Defense +645.152%
+            Ranged Health +520.634%
+            Ranged Attack vs. Player +1,210.5%
+            Ranged Defense vs. Player +910.25%
+            Ranged Health vs. Player +640.1%
+            Ranged Attack vs. Player at +2,304.8%
+            Seat of Power
+            Ranged Defense vs. Player +1,455.718%
+            at Seat of Power
+            Ranged Health vs. Player at
+            Seat of Power +805.339%
+            Defender Attack +23.78%
+            Defender Defense +88.584%
+            Defender Health +117.209%
+            Enemy Troop Attack Reduction vs. Player +150.0%
+        """.trimIndent()
+
+        val draft = TextStatParser.parse(defOcr, MainTroop.RANGED, StatScreenshotArea.DEFENSE)
+
+        // Base Defense Loadout
+        assertEquals(860.023, draft.defBaseAttack ?: -1.0, 0.001)
+        assertEquals(645.152, draft.defBaseDefense ?: -1.0, 0.001)
+        assertEquals(520.634, draft.defBaseHealth ?: -1.0, 0.001)
+
+        // vs. Player MUST NOT be overwritten by wrapped "vs. Player at Seat of Power"
+        assertEquals(1210.5, draft.defAttackVsPlayer ?: -1.0, 0.001)
+        assertEquals(910.25, draft.defDefenseVsPlayer ?: -1.0, 0.001)
+        assertEquals(640.1, draft.defHealthVsPlayer ?: -1.0, 0.001)
+
+        // vs. Player at Seat of Power MUST route cleanly to all 3 SoP fields
+        assertEquals(2304.8, draft.defAttackVsPlayerAtSop ?: -1.0, 0.001)
+        assertEquals(1455.718, draft.defenseVsPlayerAtSop ?: -1.0, 0.001)
+        assertEquals(805.339, draft.healthVsPlayerAtSop ?: -1.0, 0.001)
+
+        // Defender stats
+        assertEquals(23.78, draft.defenderAttack ?: -1.0, 0.001)
+        assertEquals(88.584, draft.defenderDefense ?: -1.0, 0.001)
+        assertEquals(117.209, draft.defenderHealth ?: -1.0, 0.001)
+    }
+
+    @Test
+    fun separatesWrappedWhileMarchingVsPlayerAndSeatOfPowerInAttackArea() {
+        val atkOcr = """
+            Ranged Attack vs. Player +1,607.296%
+            Ranged Defense vs. Player +822.773%
+            Ranged Health vs. Player +797.428%
+            Ranged Attack While Marching vs. Player +4,070.48%
+            Ranged Defense While Marching vs. Player +1,127.253%
+            Ranged Health While Marching vs. Player +1,581.292%
+            Ranged Attack While Marching vs. Player +6,069.733%
+            at Seat of Power
+            Ranged Defense While Marching vs.
+            Player at Seat of Power +1,874.774%
+            Ranged Health While Marching +1,752.742%
+            vs. Player
+            at Seat of Power
+            Ranged Attack vs. Player at +2,304.8%
+            Seat of Power
+        """.trimIndent()
+
+        val draft = TextStatParser.parse(atkOcr, MainTroop.RANGED, StatScreenshotArea.ATTACK)
+
+        // vs. Player MUST NOT be overwritten by non-marching "vs. Player at Seat of Power"
+        assertEquals(1607.296, draft.troopAttackVsPlayer ?: -1.0, 0.001)
+        assertEquals(822.773, draft.troopDefenseVsPlayer ?: -1.0, 0.001)
+        assertEquals(797.428, draft.troopHealthVsPlayer ?: -1.0, 0.001)
+
+        // While Marching vs. Player MUST NOT be overwritten by wrapped SoP marching lines
+        assertEquals(4070.48, draft.marchingAttackVsPlayer ?: -1.0, 0.001)
+        assertEquals(1127.253, draft.marchingDefenseVsPlayer ?: -1.0, 0.001)
+        assertEquals(1581.292, draft.marchingHealthVsPlayer ?: -1.0, 0.001)
+
+        // While Marching vs. Player at Seat of Power MUST capture 2-line and 3-line wrapped rows
+        assertEquals(6069.733, draft.marchingAttackVsPlayerAtSop ?: -1.0, 0.001)
+        assertEquals(1874.774, draft.marchingDefenseVsPlayerAtSop ?: -1.0, 0.001)
+        assertEquals(1752.742, draft.marchingHealthVsPlayerAtSop ?: -1.0, 0.001)
+
+        // Non-marching Defense SoP attack MUST stay null in Area 2 Attack
+        assertNull(draft.defAttackVsPlayerAtSop)
+    }
+
+    @Test
+    fun battleEngineIncludesDefAttackVsPlayerAtSopInStackedDefendingAttack() {
+        val profile = PlayerStatProfile(
+            playerName = "SopHolder",
+            mainTroop = MainTroop.RANGED.name,
+            troopTier = 11,
+            marchSize = 100_000L,
+            defenderAttack = 23.78,
+            extendedCombat = mapOf(
+                ExtendedCombatKeys.DEF_BASE_ATTACK to 860.023,
+                ExtendedCombatKeys.DEF_ATTACK_VS_PLAYER to 1210.5,
+                ExtendedCombatKeys.DEF_ATTACK_VS_PLAYER_AT_SOP to 2304.8
+            )
+        )
+
+        val summary = GotBattleEngine.calculate(profile)
+        assertEquals(860.023 + 1210.5 + 2304.8 + 23.78, summary.stackedDefendingAttack, 0.001)
     }
 }
 

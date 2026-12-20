@@ -156,44 +156,38 @@ service cloud.firestore {
       let hdg = m.get('hasDragonGear', 0);
       let tdg = m.get('trackDragonGrowth', 0);
       return m is map &&
-        m.size() <= 47 &&
+        m.size() <= 38 &&
         m.keys().hasOnly([
-          'attackVsPlayerAtSop',
           'marchingAttackVsPlayerAtSop', 'marchingDefenseVsPlayerAtSop', 'marchingHealthVsPlayerAtSop',
           'rallyAttack', 'rallyDefense', 'rallyHealth',
           'attackVsStrategicTerrain', 'defenseVsStrategicTerrain', 'healthVsStrategicTerrain',
           'healthVsInfantry', 'healthVsRanged', 'healthVsCavalry', 'healthVsSiege',
           'defBaseAttack', 'defBaseDefense', 'defBaseHealth',
           'defAttackVsPlayer', 'defDefenseVsPlayer', 'defHealthVsPlayer',
-          'sopDefenderAttack', 'sopDefenderDefense', 'sopDefenderHealth',
-          'enemyAttackReduction', 'enemyDefenseReduction', 'enemyHealthReduction',
+          'defAttackVsPlayerAtSop',
           'dragonLevel', 'hasDragonGear', 'trackDragonGrowth',
           'dragonAttack', 'dragonDefense', 'dragonHealth',
           'dragonAttackVsPlayer', 'dragonDefenseVsPlayer', 'dragonHealthVsPlayer',
           'dragonMarchingAttackVsPlayer', 'dragonMarchingDefenseVsPlayer', 'dragonMarchingHealthVsPlayer',
           'dragonAttackVsPlayerAtSop', 'dragonDefenseVsPlayerAtSop', 'dragonHealthVsPlayerAtSop',
-          'dragonDefenderAttack', 'dragonDefenderDefense', 'dragonDefenderHealth',
-          'dragonSopDefenderAttack', 'dragonSopDefenderDefense', 'dragonSopDefenderHealth'
+          'dragonDefenderAttack', 'dragonDefenderDefense', 'dragonDefenderHealth'
         ]) &&
         dl is number && dl >= 0 && dl <= 100 &&
         hdg is number && hdg >= 0 && hdg <= 1 &&
         tdg is number && tdg >= 0 && tdg <= 1 &&
         m.get('rallyAttack', 0) is number && m.get('rallyAttack', 0) >= 0 &&
-        m.get('attackVsPlayerAtSop', 0) >= 0 &&
         m.get('defBaseAttack', 0) >= 0 &&
         m.get('defBaseDefense', 0) >= 0 &&
         m.get('defBaseHealth', 0) >= 0 &&
         m.get('defDefenseVsPlayer', 0) >= 0 &&
-        m.get('sopDefenderDefense', 0) >= 0 &&
-        m.get('enemyAttackReduction', 0) >= 0 &&
+        m.get('defAttackVsPlayerAtSop', 0) >= 0 &&
         m.get('dragonAttack', 0) >= 0 &&
         m.get('dragonDefense', 0) >= 0 &&
         m.get('dragonHealth', 0) >= 0 &&
         m.get('dragonAttackVsPlayer', 0) >= 0 &&
         m.get('dragonMarchingAttackVsPlayer', 0) >= 0 &&
         m.get('dragonDefenderAttack', 0) >= 0 &&
-        m.get('dragonDefenderDefense', 0) >= 0 &&
-        m.get('dragonSopDefenderDefense', 0) >= 0;
+        m.get('dragonDefenderDefense', 0) >= 0;
     }
 
     function isValidPlayerStatProfile(teamId) {

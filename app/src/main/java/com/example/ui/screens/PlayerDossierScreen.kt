@@ -556,7 +556,6 @@ fun PlayerDossierScreen(
                     DossierStatRow("$troopName Defense While Marching vs. Player", WarFormatters.percent(member.marchingDefenseVsPlayer))
                     DossierStatRow("$troopName Health While Marching vs. Player", WarFormatters.percent(member.marchingHealthVsPlayer))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow("$troopName Attack vs. Player at Seat of Power", WarFormatters.percent(member.attackVsPlayerAtSop))
                     DossierStatRow("$troopName Attack While Marching vs. Player at Seat of Power", WarFormatters.percent(member.marchingAttackVsPlayerAtSop))
                     DossierStatRow("$troopName Defense While Marching vs. Player at Seat of Power", WarFormatters.percent(member.marchingDefenseVsPlayerAtSop))
                     DossierStatRow("$troopName Health While Marching vs. Player at Seat of Power", WarFormatters.percent(member.marchingHealthVsPlayerAtSop))
@@ -613,7 +612,7 @@ fun PlayerDossierScreen(
                 ExpandableStatSection(
                     sectionNumber = "3",
                     title = "$troopName — ${strings.areaDefenseTitle} (PvP)",
-                    subtitle = "Defense Loadout, vs. Player, Seat of Power Hold, Defender, Enemy Debuffs & Dragon PvP",
+                    subtitle = "Defense Loadout, vs. Player, vs. Player at Seat of Power, Defender & Dragon PvP",
                     expanded = sec3Open,
                     onToggle = { sec3Open = !sec3Open }
                 ) {
@@ -625,20 +624,13 @@ fun PlayerDossierScreen(
                     DossierStatRow("$troopName Defense vs. Player (Defense Loadout)", WarFormatters.percent(member.defDefenseVsPlayer))
                     DossierStatRow("$troopName Health vs. Player (Defense Loadout)", WarFormatters.percent(member.defHealthVsPlayer))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    DossierStatRow("$troopName Attack vs. Player at Seat of Power", WarFormatters.percent(member.defAttackVsPlayerAtSop))
                     DossierStatRow("$troopName Defense vs. Player at Seat of Power", WarFormatters.percent(member.defenseVsPlayerAtSop))
                     DossierStatRow("$troopName Health vs. Player at Seat of Power", WarFormatters.percent(member.healthVsPlayerAtSop))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     DossierStatRow("Defender Attack", WarFormatters.percent(member.defenderAttack))
                     DossierStatRow("Defender Defense", WarFormatters.percent(member.defenderDefense))
                     DossierStatRow("Defender Health", WarFormatters.percent(member.defenderHealth))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow("$troopName Attack While Defending Seat of Power", WarFormatters.percent(member.sopDefenderAttack))
-                    DossierStatRow("$troopName Defense While Defending Seat of Power", WarFormatters.percent(member.sopDefenderDefense))
-                    DossierStatRow("$troopName Health While Defending Seat of Power", WarFormatters.percent(member.sopDefenderHealth))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    DossierStatRow("Enemy Troop Attack Reduction vs. Player", WarFormatters.percent(member.enemyAttackReduction))
-                    DossierStatRow("Enemy Troop Defense Reduction vs. Player", WarFormatters.percent(member.enemyDefenseReduction))
-                    DossierStatRow("Enemy Troop Health Reduction vs. Player", WarFormatters.percent(member.enemyHealthReduction))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     if (!member.shouldShowDragonStats) {
                         DossierStatRow(
@@ -661,9 +653,6 @@ fun PlayerDossierScreen(
                         DossierStatRow("Dragon Defender Attack", WarFormatters.percent(member.dragonDefenderAttack))
                         DossierStatRow("Dragon Defender Defense", WarFormatters.percent(member.dragonDefenderDefense))
                         DossierStatRow("Dragon Defender Health", WarFormatters.percent(member.dragonDefenderHealth))
-                        DossierStatRow("Dragon Attack While Defending Seat of Power", WarFormatters.percent(member.dragonSopDefenderAttack))
-                        DossierStatRow("Dragon Defense While Defending Seat of Power", WarFormatters.percent(member.dragonSopDefenderDefense))
-                        DossierStatRow("Dragon Health While Defending Seat of Power", WarFormatters.percent(member.dragonSopDefenderHealth))
                     }
                     if (member.loadoutNote.isNotBlank()) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
